@@ -407,6 +407,12 @@ $("sfxVol").oninput=e=>{level=+e.target.value;keep("journal-level",level);if(bus
 $("sfxBtn").onclick=()=>{quiet=!quiet;keep("journal-quiet",quiet?"1":null);quietLabel();};
 
 $("radioOff").onclick=airOff;
+
+/* ---- news: a note on the front page that takes itself down. For the next update, change the words and the date. ---- */
+const NEWS={until:"2027-01-03T18:00:00+05:00",tag:"Update 1: theme songs!",lines:["Your survivor can have a theme song now. Open your journal, go to Me and press + add a song.","YouTube plays on a little TV. On a computer it follows you in the corner when you flip pages.","SoundCloud and Spotify play on a radio and keep going while you read.","Log in to Spotify to hear full songs. Without it you get a 30 second preview.","Some YouTube songs are blocked and show up blank, so test yours.","Journals you already made are safe."]};
+function news(){$("news").hidden=!(Date.now()<Date.parse(NEWS.until))}
+$("news").textContent=NEWS.tag;$("news").onclick=()=>popup(NEWS.tag,make("ul",{className:"notes"},...NEWS.lines.map(t=>make("li",{textContent:t}))),make("div",{className:"acts"},btn("got it",()=>$("form").close())));
+news();setInterval(news,60000);
 $("soundBtn").onclick=()=>{const b=$("soundbox");b.hidden=!b.hidden;$("soundBtn").setAttribute("aria-expanded",!b.hidden)};
 
 /* ---- a blank journal, and a strict reader for journals made by other people ---- */
