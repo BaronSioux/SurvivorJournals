@@ -53,7 +53,7 @@ Got more than one character? They all sit together on your shelf.
 - Put real names, addresses or photos of real people in a journal.
 - Upload anything gross or illegal. Journals can be reported, and bad ones get deleted.
 
-Found a bug? Tell BaronSioux, or open an issue here.
+Found a bug or got an idea? Press the feedback button in the top corner of the site.
 
 ---
 

@@ -408,8 +408,21 @@ $("sfxBtn").onclick=()=>{quiet=!quiet;keep("journal-quiet",quiet?"1":null);quiet
 
 $("radioOff").onclick=airOff;
 
+/* ---- feedback: goes to the admin page, nobody else can see it ---- */
+let draft={};
+$("say").onclick=()=>{
+  const area=(k,label,max)=>{const e=make("textarea",{value:draft[k]||"",maxLength:max,oninput:()=>draft[k]=e.value});return make("label",{},label,e)};
+  const who=make("input",{value:draft.who||"",maxLength:60,placeholder:"optional",oninput:()=>draft.who=who.value});
+  const send=btn("send",async()=>{
+    if(!draft.think?.trim()&&!draft.want?.trim()){oops.textContent="Write something first.";oops.hidden=false;$("form").querySelector("textarea").focus();return}
+    send.disabled=true;send.textContent="sending...";
+    try{await api("/feedback",{method:"POST",json:draft});draft={};if($("form").contains(send))$("form").close();say("Sent. Thanks for the feedback!")}catch(x){send.disabled=false;send.textContent="send";oops.textContent=x.message;oops.hidden=false}});
+  const oops=para("","warn smallp");oops.hidden=true;
+  popup("Feedback",area("think","What do you think of the site?",1500),area("want","What should I add?",1500),make("label",{},"Your name or Discord",who),para("Only BaronSioux can read this.","smallp"),oops,make("div",{className:"acts"},send,btn("cancel",()=>$("form").close())));
+};
+
 /* ---- news: a note on the front page that takes itself down. For the next update, change the words and the date. ---- */
-const NEWS={until:"2027-01-03T18:00:00+05:00",tag:"Update 1: theme songs!",lines:["Your survivor can have a theme song now. Open your journal, go to Me and press + add a song.","YouTube plays on a little TV. On a computer it follows you in the corner when you flip pages.","SoundCloud and Spotify play on a radio and keep going while you read.","Log in to Spotify to hear full songs. Without it you get a 30 second preview.","Some YouTube songs are blocked and show up blank, so test yours.","Journals you already made are safe."]};
+const NEWS={until:"2027-01-03T18:00:00+05:00",tag:"Update 1: theme songs!",lines:["Your survivor can have a theme song now. Open your journal, go to Me and press + add a song.","YouTube plays on a little TV. On a computer it follows you in the corner when you flip pages.","SoundCloud and Spotify play on a radio and keep going while you read.","Log in to Spotify to hear full songs. Without it you get a 30 second preview.","Some YouTube songs are blocked and show up blank, so test yours.","New feedback button in the top corner. Tell me what you think and what to add next.","Journals you already made are safe."]};
 function news(){$("news").hidden=!(Date.now()<Date.parse(NEWS.until))}
 $("news").textContent=NEWS.tag;$("news").onclick=()=>popup(NEWS.tag,make("ul",{className:"notes"},...NEWS.lines.map(t=>make("li",{textContent:t}))),make("div",{className:"acts"},btn("got it",()=>$("form").close())));
 news();setInterval(news,60000);
@@ -584,9 +597,13 @@ async function admin(){
   await home();$("intro").hidden=$("example").hidden=true;let k="";try{k=sessionStorage.getItem("admin")||""}catch{}
   const load=async()=>{
     let d;try{d=await api("/admin",{key:k});try{sessionStorage.setItem("admin",k)}catch{}}catch(x){k="";try{sessionStorage.removeItem("admin")}catch{}say(x.message);return login()}
-    const tr=j=>{let sure=false;const del=btn("delete",async()=>{if(!sure){sure=true;del.textContent="sure?";return}try{await api("/j/"+j.id,{method:"DELETE",key:k});load()}catch(x){say(x.message)}},"link");
+    const bin=path=>{let sure=false;const del=btn("delete",async()=>{if(!sure){sure=true;del.textContent="sure?";return}try{await api(path,{method:"DELETE",key:k});load()}catch(x){say(x.message)}},"link");return del};
+    const tr=j=>{const del=bin("/j/"+j.id);
       return make("tr",{},make("td",{},make("a",{href:"#j="+j.id,target:"_blank",rel:"noopener",textContent:j.name||"(no name)"})),make("td",{textContent:new Date(j.updated).toLocaleDateString()}),make("td",{textContent:j.photos}),make("td",{textContent:j.reports?`${j.reports}: ${j.why||"no reason given"}`:""}),make("td",{},del))};
-    $("shelf").replaceChildren(make("table",{className:"adm"},make("tr",{},...["Journal","Last change","Photos","Reports",""].map(t=>make("th",{textContent:t}))),...d.journals.map(tr)));
+    const all=d.feedback||[],seen=+kept("feedback-seen")||0,fresh=all.filter(f=>f.t>seen).length;if(all.length)keep("feedback-seen",String(all[0].t));
+    const note=f=>make("details",{className:"fb"+(f.t>seen?" new":"")},make("summary",{},make("b",{textContent:f.who||"someone"}),make("time",{textContent:new Date(f.t).toLocaleString([],{dateStyle:"medium",timeStyle:"short"})}),make("span",{textContent:(f.think||f.want).slice(0,90)})),
+      f.think&&make("h4",{textContent:"What they think"}),f.think&&para(f.think),f.want&&make("h4",{textContent:"What to add"}),f.want&&para(f.want),bin("/feedback/"+f.id));
+    $("shelf").replaceChildren(make("section",{className:"fbs"},make("h2",{textContent:`Feedback (${all.length}${fresh?`, ${fresh} new`:""})`}),...(all.length?all.map(note):[para("Nothing yet.")])),make("table",{className:"adm"},make("tr",{},...["Journal","Last change","Photos","Reports",""].map(t=>make("th",{textContent:t}))),...d.journals.map(tr)));
     $("homenote").textContent=`${d.journals.length} shared journals, ${(d.bytes/1e6).toFixed(1)} MB of about 500 MB used.`;$("homeacts").replaceChildren(btn("refresh",load),btn("leave",()=>{try{sessionStorage.removeItem("admin")}catch{}location.hash=""}));
   };
   const login=()=>ask("Admin",[["k","Admin password","","password"]],v=>{k=v.k;load()});

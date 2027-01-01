@@ -17,6 +17,7 @@ const setup = DB => made ??= DB.batch([
   "CREATE TABLE IF NOT EXISTS p (id TEXT PRIMARY KEY, j TEXT NOT NULL, type TEXT, size INTEGER, made INTEGER, b TEXT)",
   "CREATE INDEX IF NOT EXISTS pj ON p (j, size)",
   "CREATE TABLE IF NOT EXISTS hits (k TEXT PRIMARY KEY, n INTEGER, t INTEGER)",
+  "CREATE TABLE IF NOT EXISTS f (id TEXT PRIMARY KEY, t INTEGER, who TEXT, think TEXT, want TEXT)",
 ].map(q => DB.prepare(q))).catch(e => { made = null; throw e; });
 
 // So many tries per hour for each visitor. Addresses are stored only as a scrambled code.
@@ -53,11 +54,31 @@ async function handle(req, env) {
     return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="theme-color" content="#5b3a20"><meta property="og:site_name" content="Survivor Journals"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="Private. Put it back.">${r?.main ? `<meta property="og:image" content="${esc(url.origin + "/" + r.main)}">` : ""}<meta http-equiv="refresh" content="0;url=${esc(to)}"></head><body><a href="${esc(to)}">Open the journal</a></body></html>`,
       { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", "content-security-policy": "default-src 'none'", "x-content-type-options": "nosniff" } });
   }
+  if (a === "feedback") { // anyone can send it, only the admin can read or delete it
+    if (m === "POST" && !id) {
+      const raw = await req.text(); if (raw.length > 8000) return fail(413, "That's too long.");
+      let q; try { q = JSON.parse(raw); } catch { q = null; }
+      const t = (v, n) => typeof v === "string" ? v.trim().slice(0, n) : "", who = t(q?.who, 60), think = t(q?.think, 1500), want = t(q?.want, 1500);
+      if (!think && !want) return fail(400, "Write something first.");
+      if (await tooMany(req, env, "feedback", 5)) return fail(429, "That's enough feedback for now. Try again in an hour.");
+      if ((await DB.prepare("SELECT COUNT(*) n FROM f").first()).n >= 2000) return fail(507, "The feedback box is full right now.");
+      await DB.prepare("INSERT INTO f VALUES (?,?,?,?,?)").bind(rand(12), Date.now(), who, think, want).run();
+      return json({ ok: true });
+    }
+    if (m === "DELETE" && id) {
+      if (await tooMany(req, env, "admin", 60)) return fail(429, "Too many tries. Wait an hour.");
+      if (!await isAdmin()) return fail(401, "Wrong admin password.");
+      await DB.prepare("DELETE FROM f WHERE id=?").bind(id).run();
+      return json({ ok: true });
+    }
+    return fail(405, "Not allowed.");
+  }
   if (a === "admin" && m === "GET") {
     if (await tooMany(req, env, "admin", 60)) return fail(429, "Too many tries. Wait an hour.");
     if (!await isAdmin()) return fail(401, "Wrong admin password.");
     const r = await DB.prepare("SELECT j.id,j.name,j.updated,j.reports,j.why,length(j.data) len,COUNT(p.id) photos,COALESCE(SUM(p.size),0) bytes FROM j LEFT JOIN p ON p.j=j.id WHERE j.rev>0 GROUP BY j.id ORDER BY j.reports DESC,j.updated DESC LIMIT 1000").all();
-    return json({ journals: r.results, bytes: r.results.reduce((n, x) => n + x.len + x.bytes * 4 / 3, 0) });
+    const f = await DB.prepare("SELECT * FROM f ORDER BY t DESC LIMIT 500").all();
+    return json({ feedback: f.results, journals: r.results, bytes: r.results.reduce((n, x) => n + x.len + x.bytes * 4 / 3, 0) });
   }
   if (a !== "j") return fail(404, "Nothing here.");
   if (!id) {
