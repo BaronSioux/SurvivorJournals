@@ -648,6 +648,15 @@ async function admin(){
   const twice=(text,sure,go)=>{let s=false;const b=btn(text,()=>{if(!s){s=true;b.textContent=sure;setTimeout(()=>{s=false;b.textContent=text},5000);return}go()},"link");return b};
   const bin=path=>twice("delete","sure?",async()=>{if(await put(path,{method:"DELETE"}))load()});
   let find="",sort="updated";
+  const logs={},shown=new Set(); // the days that are open, and what was in them
+  function dayRow(x){
+    const body=make("div",{className:"daylog"}),name=x.d===now.today?"Today":x.d===now.today-1?"Yesterday":new Date(x.d*864e5).toLocaleDateString([],{weekday:"short",month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
+    const say2=l=>{const j=l.j&&(l.there?link({id:l.j,name:l.name}):make("b",{textContent:l.name||"a removed journal"}));return l.what==="came"?["someone came on"]:l.what==="back"?["someone came back"]:l.what==="opened"?["someone opened ",j]:j?["the owner wrote in ",j]:["someone wrote in a journal that isn't shared"]};
+    const fill=()=>{const r=logs[x.d];body.replaceChildren(...(!r?[para("loading...")]:r.length?r.map(l=>make("div",{},make("time",{textContent:new Date(l.t).toLocaleTimeString([],{timeStyle:"short"})}),make("span",{},...say2(l)))):[para("Only the totals were saved for this day.")]))};
+    const get=async()=>{fill();try{logs[x.d]=(await api("/log/"+x.d,{key:k})).log;fill()}catch(e){body.replaceChildren(para(e.message))}};
+    const e=make("details",{className:"fb day",open:shown.has(x.d)},make("summary",{},make("b",{textContent:name}),make("span",{textContent:[n(x.people,"person","people"),n(x.opens,"journal opened","journals opened"),n(x.writers,"person wrote","people wrote")].join(", ")})),body);
+    e.ontoggle=()=>{if(e.open===shown.has(x.d))return;if(e.open){shown.add(x.d);get()}else shown.delete(x.d)};if(e.open)get();return e;
+  }
 
   const tabs={
     now(){
@@ -658,7 +667,7 @@ async function admin(){
           make("label",{className:"tick"},bell,"tell me when someone comes on (keep this page open)")),
         sec(h2("Today"),make("div",{className:"bigs"},big(t.people,"people visited"),big(t.writers,"wrote something"),big(t.opens,"journals opened"))),
         sec(h2("Newly added"+(news?` (${news} new)`:"")),...(late.length?late.slice(0,Math.max(5,Math.min(news,30))).map(j=>make("div",{className:"fb added"+(isNew(j)?" new":"")},make("b",{},link(j)),make("time",{textContent:j.born?when(j.born):"shared before dates were saved"}))):[para("Nothing yet.")])),
-        now?.days.length>1&&sec(h2("Last two weeks"),table(["Day","People","Wrote","Journals opened"],now.days.map(x=>make("tr",{},td(new Date(x.d*864e5).toLocaleDateString([],{dateStyle:"medium",timeZone:"UTC"})),td(x.people),td(x.writers),td(x.opens))))),
+        !!now&&sec(h2("Daily log"),...(now.days.length?now.days.map(dayRow):[para("No visits yet.")])),
         make("p",{className:"fine",textContent:"Each browser counts once a day. Yours isn't counted. People who leave drop off after about 3 minutes."})];
     },
     journals(){

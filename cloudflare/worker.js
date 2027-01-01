@@ -21,6 +21,8 @@ const setup = DB => made ??= DB.batch([
   "CREATE TABLE IF NOT EXISTS site (k TEXT PRIMARY KEY, v TEXT, t INTEGER)",
   "CREATE TABLE IF NOT EXISTS seen (d INTEGER, v TEXT, t INTEGER, j TEXT, w INTEGER, wrote INTEGER, PRIMARY KEY (d,v)) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS days (d INTEGER PRIMARY KEY, people INTEGER, writers INTEGER, opens INTEGER)",
+  "CREATE TABLE IF NOT EXISTS log (d INTEGER, t INTEGER, what TEXT, j TEXT)",
+  "CREATE INDEX IF NOT EXISTS logd ON log (d)",
   "CREATE TABLE IF NOT EXISTS views (j TEXT PRIMARY KEY, n INTEGER, t INTEGER)",
   "CREATE TABLE IF NOT EXISTS gone (id TEXT PRIMARY KEY, name TEXT, t INTEGER, who TEXT)",
   "CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, v TEXT)",
@@ -93,16 +95,18 @@ async function handle(req, env) {
     const raw = await req.text(); let q; try { q = JSON.parse(raw.slice(0, 300)) || {}; } catch { q = {}; }
     const v = /^[a-z0-9]{12,24}$/.test(q.v || "") ? String(q.v) : "", jid = /^[a-z0-9]{6,20}$/.test(q.j || "") ? String(q.j) : "", wr = q.w ? 1 : 0, d = today(), now = Date.now();
     if (!v) return fail(400, "No.");
-    const old = await DB.prepare("SELECT t,j,w,wrote FROM seen WHERE d=? AND v=?").bind(d, v).first(), go = [];
+    const old = await DB.prepare("SELECT t,j,w,wrote FROM seen WHERE d=? AND v=?").bind(d, v).first(), go = [], log = (what, x) => go.push(DB.prepare("INSERT INTO log VALUES (?,?,?,?)").bind(d, now, what, x));
     if (!old) {
       if (await tooMany(req, env, "visit", 40)) return json({ ok: true });
-      go.push(DB.prepare("INSERT OR IGNORE INTO seen VALUES (?,?,?,?,?,?)").bind(d, v, now, jid, wr, wr), DB.prepare("INSERT INTO days VALUES (?,1,?,0) ON CONFLICT(d) DO UPDATE SET people=people+1,writers=writers+?").bind(d, wr, wr), DB.prepare("DELETE FROM seen WHERE d<?").bind(d - 1));
+      go.push(DB.prepare("INSERT OR IGNORE INTO seen VALUES (?,?,?,?,?,?)").bind(d, v, now, jid, wr, wr), DB.prepare("INSERT INTO days VALUES (?,1,?,0) ON CONFLICT(d) DO UPDATE SET people=people+1,writers=writers+?").bind(d, wr, wr), DB.prepare("DELETE FROM seen WHERE d<?").bind(d - 1), DB.prepare("DELETE FROM log WHERE d<?").bind(d - 60));
+      log("came", ""); if (wr) log("wrote", jid);
     } else if (now - old.t > 45000 || (now - old.t > 2000 && (old.j !== jid || old.w !== wr))) {
       go.push(DB.prepare("UPDATE seen SET t=?,j=?,w=?,wrote=MAX(wrote,?) WHERE d=? AND v=?").bind(now, jid, wr, wr, d, v));
-      if (wr && !old.wrote) go.push(DB.prepare("UPDATE days SET writers=writers+1 WHERE d=?").bind(d));
+      if (now - old.t > 15 * 6e4) log("back", "");
+      if (wr && !old.wrote) log("wrote", jid), go.push(DB.prepare("UPDATE days SET writers=writers+1 WHERE d=?").bind(d));
     }
     if (q.o && jid && await DB.prepare("SELECT 1 x FROM j WHERE id=? AND rev>0").bind(jid).first() && !await tooMany(req, env, "open", 120))
-      go.push(DB.prepare("INSERT INTO views VALUES (?,1,?) ON CONFLICT(j) DO UPDATE SET n=n+1,t=excluded.t").bind(jid, now), DB.prepare("INSERT INTO days VALUES (?,0,0,1) ON CONFLICT(d) DO UPDATE SET opens=opens+1").bind(d));
+      log("opened", jid), go.push(DB.prepare("INSERT INTO views VALUES (?,1,?) ON CONFLICT(j) DO UPDATE SET n=n+1,t=excluded.t").bind(jid, now), DB.prepare("INSERT INTO days VALUES (?,0,0,1) ON CONFLICT(d) DO UPDATE SET opens=opens+1").bind(d));
     if (go.length) await DB.batch(go);
     return json({ ok: true });
   }
@@ -110,8 +114,13 @@ async function handle(req, env) {
     const no = await keepOut(req, env, await isAdmin()); if (no) return no;
     const d = today(), r = await DB.prepare("SELECT seen.j,seen.w,j.name FROM seen LEFT JOIN j ON j.id=seen.j WHERE seen.d>=? AND seen.t>?").bind(d - 1, Date.now() - 200000).all();
     const on = {}; for (const x of r.results) if (x.j && x.name !== null) (on[x.j] ??= { id: x.j, name: x.name, reading: 0, writing: 0 })[x.w ? "writing" : "reading"]++;
-    const days = await DB.prepare("SELECT * FROM days ORDER BY d DESC LIMIT 14").all();
+    const days = await DB.prepare("SELECT * FROM days ORDER BY d DESC LIMIT 60").all();
     return json({ now: r.results.length, writing: r.results.filter(x => x.w).length, reading: r.results.filter(x => x.j && !x.w).length, on: Object.values(on), today: d, days: days.results });
+  }
+  if (a === "log" && id && m === "GET") { // what happened on one day, without saying who
+    const no = await keepOut(req, env, await isAdmin()); if (no) return no;
+    const r = await DB.prepare("SELECT log.t,log.what,log.j,COALESCE(j.name,(SELECT name FROM gone WHERE gone.id=log.j)) name,j.id IS NOT NULL there FROM log LEFT JOIN j ON j.id=log.j WHERE log.d=? ORDER BY log.t DESC LIMIT 1000").bind(+id || 0).all();
+    return json({ log: r.results });
   }
   if (a === "mark" && id && m === "PUT") { // the admin's own note on a journal or piece of feedback, or clearing reports
     const no = await keepOut(req, env, await isAdmin()); if (no) return no;

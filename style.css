@@ -366,3 +366,4 @@ html{background:#15110d}.home{background-attachment:fixed;background-repeat:no-r
 .savebar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:12px 4px;background:#1b1611f2;border-top:1px solid #cbb98c55}.savebar span{color:#f0a088}.savebar .btn:first-child{background:#5f7a3c}
 @media(max-width:640px){.adm{min-width:620px}}
 .admin #home{margin-top:0}.fbs h2 span{font:700 20px/28px Kalam,cursive}.fbs ::placeholder{color:#cbb98c;opacity:.8}
+.day[open] summary span{visibility:visible!important}.day summary span{white-space:normal!important}.daylog{max-height:340px;overflow-y:auto;margin:8px 0 6px;padding-left:12px;border-left:3px solid #cbb98c55}.daylog div{display:flex;gap:16px;color:#eadfbf;font:18px/28px Kalam,cursive}.daylog time{flex:0 0 84px;color:#cbb98c;font-weight:400}.daylog span,.daylog b{color:#eadfbf}.daylog a{color:#eadfbf}
