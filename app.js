@@ -426,6 +426,10 @@ const NEWS={until:"2027-01-03T18:00:00+05:00",tag:"Update 1: theme songs!",lines
 function news(){$("news").hidden=!(Date.now()<Date.parse(NEWS.until))}
 $("news").textContent=NEWS.tag;$("news").onclick=()=>popup(NEWS.tag,make("ul",{className:"notes"},...NEWS.lines.map(t=>make("li",{textContent:t}))),make("div",{className:"acts"},btn("got it",()=>$("form").close())));
 news();setInterval(news,60000);
+
+/* ---- dev notes: change the words here ---- */
+const NOTES=["Baron here, Loving your journals and your theme songs (yes I can super-secretly check your journals...don't ask why :)","Anyways, as I was saying, they are pretty peak, Love them for sure, I'll be adding a ton of more features, let me know if you would like to get anything added"];
+$("devnote").onclick=()=>popup("Dev notes",...NOTES.map(t=>para(t)),make("div",{className:"acts"},closeBtn()));
 $("soundBtn").onclick=()=>{const b=$("soundbox");b.hidden=!b.hidden;$("soundBtn").setAttribute("aria-expanded",!b.hidden)};
 
 /* ---- a blank journal, and a strict reader for journals made by other people ---- */
