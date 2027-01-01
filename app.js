@@ -427,6 +427,11 @@ function news(){$("news").hidden=!(Date.now()<Date.parse(NEWS.until))}
 $("news").textContent=NEWS.tag;$("news").onclick=()=>popup(NEWS.tag,make("ul",{className:"notes"},...NEWS.lines.map(t=>make("li",{textContent:t}))),make("div",{className:"acts"},btn("got it",()=>$("form").close())));
 news();setInterval(news,60000);
 
+/* ---- planned stuff: stays up until the words here are changed ---- */
+const PLANS={name:"Update 2",state:"Currently in works",when:"Planned for: as soon as it's done",list:[["Cover stickers","25 of them, including faction logos. Drag them, rotate them, slap them anywhere."],["Wendover map","drop pins, highlight areas and draw your routes."],["Community shelf","ask to put your journal on the front page so everyone can read it."],["Backups","save your journal as a file so you never lose it."],["Spotify playlists","play a whole playlist on your radio."]]};
+$("plans").onclick=()=>popup("Planned stuff:-",make("p",{className:"plan"},make("b",{textContent:PLANS.name}),make("span",{className:"works",textContent:PLANS.state}),make("small",{textContent:PLANS.when})),
+  make("ul",{className:"notes"},...PLANS.list.map(([b,t])=>make("li",{},make("b",{textContent:b+": "}),t))),para("Plans can change. Got an idea? Press the feedback button in the top corner.","smallp"),make("div",{className:"acts"},closeBtn()));
+
 /* ---- dev notes: change the words here ---- */
 const NOTES=["Baron here, Loving your journals and your theme songs (yes I can super-secretly check your journals, only shared ones ofc...don't ask why :)","Anyways, as I was saying, they are pretty peak, Love them for sure, I'll be adding a ton of more features, let me know if you would like to get anything added"];
 $("devnote").onclick=()=>popup("Dev notes",...NOTES.map(t=>para(t)),make("div",{className:"acts"},closeBtn()));
