@@ -226,7 +226,8 @@ function bagPages(){
   what.onkeydown=e=>{if(e.key==="Enter")add()};
   const log=[make("h2",{textContent:"Eaten, drunk & used"}),editing&&make("div",{className:"logadd"},day,what,btn("log",add)),
     S.log.length?make("ul",{className:"list log"},...S.log.map(l=>make("li",{},make("time",{textContent:l.d}),make("span",{textContent:l.t}),editing&&btn("×",()=>act("Log line removed.",()=>S.log.splice(S.log.indexOf(l),1)),"link",{ariaLabel:"Remove log line"})))):make("p",{className:"faint",textContent:"Nothing logged yet."})];
-  const left=[make("h1",{textContent:"My bag"}),wallet,nav];
+  const guide=make("a",{className:"btn",href:"https://docs.google.com/document/d/1gn6DViWfp3SRnaVt49yTt535231EqaMaZlEe5xI4UwM/edit?usp=sharing",target:"_blank",rel:"noopener noreferrer",textContent:"scavenging guide ↗"});
+  const left=[make("div",{className:"head"},make("h1",{textContent:"My bag"}),guide),wallet,nav];
   return phone.matches?[[left,[...items,...log]]]:[[[...left,...log],items]];
 }
 function row(it){

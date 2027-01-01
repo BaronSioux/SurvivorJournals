@@ -302,3 +302,4 @@ dialog p{margin:0 0 12px}dialog .warn{color:var(--red)}dialog .smallp{font-size:
 @media(max-width:820px){.secs{grid-template-columns:repeat(2,minmax(0,1fr))}.secs span{min-width:0;overflow-wrap:anywhere}.cashin{gap:7px}.cash .cashin input{width:0;flex:1;min-width:50px}.cashin .btn{padding-inline:10px}}
 @media(max-width:350px){.head{flex-wrap:wrap;padding-bottom:6px}.secs button{gap:5px;padding-inline:6px;font-size:16px}}
 @media(max-width:820px){.secs button:last-child{grid-column:1/-1}}
+a.btn{color:inherit;text-decoration:none}
