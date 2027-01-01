@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Survivor Journals</title>
+<meta name="description" content="Make a worn-out journal for your After the Flash survivor and share it with a link.">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body class="closed home">
+<section id="home">
+  <h1>Survivor Journals</h1>
+  <p id="intro">Everybody out here has a story. Write yours down before something eats you.</p>
+  <div id="shelf"></div>
+  <div id="homeacts"></div>
+  <p class="fine" id="homenote"></p>
+</section>
+<nav id="tabs" aria-label="Journal sections"></nav>
+<main id="stage">
+  <div id="book">
+    <div class="board bl"></div><div class="board br"></div>
+    <div id="leaves"></div>
+    <button id="cover" aria-label="Open the journal">
+      <span class="stitch"></span>
+      <span class="label"><b id="coverName"></b><small id="coverSub"></small></span>
+      <span class="strap"><i></i></span>
+      <span class="hint">tap to open</span>
+    </button>
+  </div>
+</main>
+<footer id="bar">
+  <div id="turn"><button id="prev" aria-label="Previous page">‹<span> back</span></button><span id="where"></span><button id="next" aria-label="Next page"><span>next </span>›</button></div>
+  <div id="tools"><button id="toShelf">shelf</button><button id="soundBtn" aria-expanded="false" aria-controls="soundbox" aria-label="Sound settings">♪</button><button id="coverBtn">cover</button><button id="pencil"></button><button id="share">share</button><button id="report">report</button></div>
+</footer>
+<span id="save" role="status"></span>
+<aside id="soundbox" hidden><div class="row"><button id="sfxBtn"></button><input id="sfxVol" type="range" min="0" max="1" step="0.05" aria-label="Sound volume"></div></aside>
+<small id="credit">Made by BaronSioux</small>
+<div id="toast" role="status" hidden></div>
+<dialog id="form"></dialog>
+<dialog id="zoom"><img alt=""></dialog>
+<script src="config.js"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
