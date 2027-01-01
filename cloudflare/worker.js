@@ -17,6 +17,7 @@ const setup = DB => made ??= DB.batch([
   "CREATE TABLE IF NOT EXISTS p (id TEXT PRIMARY KEY, j TEXT NOT NULL, type TEXT, size INTEGER, made INTEGER, b TEXT)",
   "CREATE INDEX IF NOT EXISTS pj ON p (j, size)",
   "CREATE TABLE IF NOT EXISTS hits (k TEXT PRIMARY KEY, n INTEGER, t INTEGER)",
+  "CREATE TABLE IF NOT EXISTS born (id TEXT PRIMARY KEY, t INTEGER)",
   "CREATE TABLE IF NOT EXISTS f (id TEXT PRIMARY KEY, t INTEGER, who TEXT, think TEXT, want TEXT)",
 ].map(q => DB.prepare(q))).catch(e => { made = null; throw e; });
 
@@ -76,7 +77,7 @@ async function handle(req, env) {
   if (a === "admin" && m === "GET") {
     if (await tooMany(req, env, "admin", 60)) return fail(429, "Too many tries. Wait an hour.");
     if (!await isAdmin()) return fail(401, "Wrong admin password.");
-    const r = await DB.prepare("SELECT j.id,j.name,j.updated,j.reports,j.why,length(j.data) len,COUNT(p.id) photos,COALESCE(SUM(p.size),0) bytes FROM j LEFT JOIN p ON p.j=j.id WHERE j.rev>0 GROUP BY j.id ORDER BY j.reports DESC,j.updated DESC LIMIT 1000").all();
+    const r = await DB.prepare("SELECT j.id,j.name,j.rowid n,(SELECT t FROM born WHERE born.id=j.id) born,j.updated,j.reports,j.why,length(j.data) len,COUNT(p.id) photos,COALESCE(SUM(p.size),0) bytes FROM j LEFT JOIN p ON p.j=j.id WHERE j.rev>0 GROUP BY j.id ORDER BY j.reports DESC,j.updated DESC LIMIT 1000").all();
     const f = await DB.prepare("SELECT * FROM f ORDER BY t DESC LIMIT 500").all();
     return json({ feedback: f.results, journals: r.results, bytes: r.results.reduce((n, x) => n + x.len + x.bytes * 4 / 3, 0) });
   }
@@ -85,7 +86,7 @@ async function handle(req, env) {
     if (m !== "POST") return fail(405, "Not allowed.");
     if (await tooMany(req, env, "new", 15)) return fail(429, "Too many new journals from here. Try again in an hour.");
     const nid = rand(9), nk = rand(32);
-    await DB.prepare("INSERT INTO j (id,k,rev,updated) VALUES (?,?,0,?)").bind(nid, await hash(nk), Date.now()).run();
+    await DB.batch([DB.prepare("INSERT INTO j (id,k,rev,updated) VALUES (?,?,0,?)").bind(nid, await hash(nk), Date.now()), DB.prepare("INSERT INTO born VALUES (?,?)").bind(nid, Date.now())]);
     return json({ id: nid, key: nk });
   }
   const j = await DB.prepare(m === "GET" ? "SELECT k,rev,data FROM j WHERE id=?" : "SELECT k,rev FROM j WHERE id=?").bind(id).first();

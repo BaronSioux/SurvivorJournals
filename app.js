@@ -593,17 +593,24 @@ addEventListener("beforeunload",e=>{if(book?.id&&dirty)e.preventDefault()});
 setInterval(async()=>{if(!viewing||document.hidden)return;const v=viewing;try{const d=await api(`/j/${v.id}?rev=${v.rev}`);if(viewing===v&&!d.same){v.rev=d.rev;S=tidy(d.data);redraw();cover()}}catch{}},60000);
 
 /* ---- admin: open the site with #admin ---- */
+function when(t){ // "Jan 1, 2027, 6:02 PM (3 min ago)"
+  const m=Math.max(0,Math.floor((Date.now()-t)/6e4)),h=Math.floor(m/60),d=Math.floor(h/24);
+  return new Date(t).toLocaleString([],{dateStyle:"medium",timeStyle:"short"})+` (${m<1?"just now":m<60?m+" min ago":h<24?h+(h>1?" hours ago":" hour ago"):d+(d>1?" days ago":" day ago")})`;
+}
 async function admin(){
   await home();$("intro").hidden=$("example").hidden=true;let k="";try{k=sessionStorage.getItem("admin")||""}catch{}
+  const known=kept("journals-seen")?.split(","); // what was already there on the last visit
   const load=async()=>{
     let d;try{d=await api("/admin",{key:k});try{sessionStorage.setItem("admin",k)}catch{}}catch(x){k="";try{sessionStorage.removeItem("admin")}catch{}say(x.message);return login()}
     const bin=path=>{let sure=false;const del=btn("delete",async()=>{if(!sure){sure=true;del.textContent="sure?";return}try{await api(path,{method:"DELETE",key:k});load()}catch(x){say(x.message)}},"link");return del};
     const tr=j=>{const del=bin("/j/"+j.id);
-      return make("tr",{},make("td",{},make("a",{href:"#j="+j.id,target:"_blank",rel:"noopener",textContent:j.name||"(no name)"})),make("td",{textContent:new Date(j.updated).toLocaleDateString()}),make("td",{textContent:j.photos}),make("td",{textContent:j.reports?`${j.reports}: ${j.why||"no reason given"}`:""}),make("td",{},del))};
+      return make("tr",{},make("td",{},make("a",{href:"#j="+j.id,target:"_blank",rel:"noopener",textContent:j.name||"(no name)"})),make("td",{textContent:when(j.updated)}),make("td",{textContent:j.photos}),make("td",{textContent:j.reports?`${j.reports}: ${j.why||"no reason given"}`:""}),make("td",{},del))};
     const all=d.feedback||[],seen=+kept("feedback-seen")||0,fresh=all.filter(f=>f.t>seen).length;if(all.length)keep("feedback-seen",String(all[0].t));
     const note=f=>make("details",{className:"fb"+(f.t>seen?" new":"")},make("summary",{},make("b",{textContent:f.who||"someone"}),make("time",{textContent:new Date(f.t).toLocaleString([],{dateStyle:"medium",timeStyle:"short"})}),make("span",{textContent:(f.think||f.want).slice(0,90)})),
       f.think&&make("h4",{textContent:"What they think"}),f.think&&para(f.think),f.want&&make("h4",{textContent:"What to add"}),f.want&&para(f.want),bin("/feedback/"+f.id));
-    $("shelf").replaceChildren(make("section",{className:"fbs"},make("h2",{textContent:`Feedback (${all.length}${fresh?`, ${fresh} new`:""})`}),...(all.length?all.map(note):[para("Nothing yet.")])),make("table",{className:"adm"},make("tr",{},...["Journal","Last change","Photos","Reports",""].map(t=>make("th",{textContent:t}))),...d.journals.map(tr)));
+    const isNew=j=>known?!known.includes(j.id):!!j.born,late=[...d.journals].sort((a,b)=>b.n-a.n),news=late.filter(isNew).length;keep("journals-seen",d.journals.map(j=>j.id).join(","));
+    const added=make("section",{className:"fbs"},make("h2",{textContent:"Newly added"+(news?` (${news} new)`:"")}),...(late.length?late.slice(0,Math.max(5,Math.min(news,30))).map(j=>make("div",{className:"fb added"+(isNew(j)?" new":"")},make("b",{},make("a",{href:"#j="+j.id,target:"_blank",rel:"noopener",textContent:j.name||"(no name)"})),make("time",{textContent:j.born?when(j.born):"shared before dates were saved"}))):[para("Nothing yet.")]));
+    $("shelf").replaceChildren(added,make("section",{className:"fbs"},make("h2",{textContent:`Feedback (${all.length}${fresh?`, ${fresh} new`:""})`}),...(all.length?all.map(note):[para("Nothing yet.")])),make("table",{className:"adm"},make("tr",{},...["Journal","Last change","Photos","Reports",""].map(t=>make("th",{textContent:t}))),...d.journals.map(tr)));
     $("homenote").textContent=`${d.journals.length} shared journals, ${(d.bytes/1e6).toFixed(1)} MB of about 500 MB used.`;$("homeacts").replaceChildren(btn("refresh",load),btn("leave",()=>{try{sessionStorage.removeItem("admin")}catch{}location.hash=""}));
   };
   const login=()=>ask("Admin",[["k","Admin password","","password"]],v=>{k=v.k;load()});
