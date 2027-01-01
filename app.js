@@ -203,14 +203,14 @@ const money=n=>`H$ ${(+n).toLocaleString("en-US",{maximumFractionDigits:2})}`;
 function logUse(t){S.log.unshift({id:uid(),d:S.today,t})}
 function itemForm(it){
   ask(it?"Change item":"New item",[["name","Name",it?.name||""],["sec","Section",it?.sec||sec,SECTIONS],["cond","Condition",it?.cond||"",CONDS],["qty","How many",it?.qty??1,"number"],["val","Worth each, in Hydrodollars (optional)",it?.val||"","number"],["note","Note (optional)",it?.note||""]],
-    v=>{v.qty=Math.max(1,Math.round(+v.qty)||1);v.val=Math.max(0,+v.val||0);if(it)Object.assign(it,v);else S.items.push({id:uid(),...v});sec=v.sec;redraw()},
+    v=>{v.qty=whole(v.qty,1,99999);v.val=Math.max(0,+v.val||0);if(it)Object.assign(it,v);else S.items.push({id:uid(),...v});sec=v.sec;redraw()},
     it&&(()=>act("Threw away "+it.name+".",()=>S.items.splice(S.items.indexOf(it),1))));
 }
 function bagPages(){
   const amount=make("input",{type:"number",min:0,placeholder:"amount",ariaLabel:"Hydrodollar amount"});
   const cash=sign=>{const n=Math.abs(+amount.value);if(!n){amount.focus();return}
     if(sign<0&&n>S.money){say("You only have "+money(S.money)+".");return}
-    act((sign>0?"Got ":"Spent ")+money(n)+".",()=>S.money=Math.round((S.money+sign*n)*100)/100,"coins")};
+    act((sign>0?"Got ":"Spent ")+money(n)+".",()=>S.money=Math.min(1e9,Math.round((S.money+sign*n)*100)/100),"coins")};
   const wallet=make("div",{className:"cash"},make("b",{textContent:money(S.money)}),make("span",{textContent:"Hydrodollars"}),editing&&make("div",{className:"cashin"},amount,btn("+ got",()=>cash(1)),btn("− spent",()=>cash(-1))));
   const nav=make("div",{className:"secs"},...SECTIONS.map(([id,name,d])=>{
     const b=btn("",()=>{sec=id;redraw()},"",{data:{sec:id},aria:{current:id===sec}});
@@ -373,9 +373,18 @@ async function persist(){
   clearTimeout(keepT);if(!book)return;const b=book,text=JSON.stringify(S);b.S=JSON.parse(text);b.dirty=dirty&&!!b.id;
   b.photos={};for(const [p,f] of Object.entries(files))if(f.blob&&!f.to&&text.includes(`"${p}"`))b.photos[p]=f.blob;
   for(const p in homeBlobs)if(text.includes(`"${p}"`))b.photos[p]=homeBlobs[p]; // copies of shared photos, so this device always has the whole journal
-  try{await putBook(b);if(!b.id){dirty=false;if(book===b)mark(volatile?"not kept: this browser blocks saving":"saved on this device ✓",volatile)}}
+  try{await putBook(b);tabs?.postMessage(b.lid);if(!b.id){dirty=false;if(book===b)mark(volatile?"not kept: this browser blocks saving":"saved on this device ✓",volatile)}}
   catch(e){if(book===b)mark("couldn't save on this device",true)}
 }
+
+// The same journal open in two tabs: whatever one tab saves, the other picks up, so neither overwrites the other.
+let tabs=null;try{tabs=new BroadcastChannel("survivor-journals")}catch{}
+if(tabs)tabs.onmessage=async e=>{
+  const b=book;if(!b||e.data!==b.lid)return;const n=(await allBooks()).find(x=>x.lid===b.lid);if(!n||book!==b)return;
+  clearTimeout(keepT);clearTimeout(pushT);dirty=false;stuck=false;Object.assign(b,{id:n.id,key:n.key,rev:n.rev,t:n.t});
+  for(const [p,blob] of Object.entries(n.photos||{}))if(!files[p]){if(p.startsWith("p/")){homeBlobs[p]=blob;files[p]={url:URL.createObjectURL(blob)}}else files[p]={url:URL.createObjectURL(blob),blob}}
+  S=tidy(n.S);redraw();cover();mark(n.dirty?"saving in your other tab...":b.id?"saved ✓":"saved on this device ✓");
+};
 
 /* ---- sharing ---- */
 const api=async(path,o={})=>{
