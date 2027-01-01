@@ -585,7 +585,7 @@ async function route(){
   }
   home();
 }
-$("toShelf").onclick=()=>location.hash="";$("share").onclick=shareBox;$("report").onclick=reportBox;$("coverBtn").onclick=coverForm;$("pencil").onclick=()=>setEditing(!editing);
+$("homeBtn").onclick=()=>{if(location.hash)location.hash="";else route()};$("share").onclick=shareBox;$("report").onclick=reportBox;$("coverBtn").onclick=coverForm;$("pencil").onclick=()=>setEditing(!editing);
 addEventListener("hashchange",route);
 addEventListener("pagehide",()=>{if(book)persist()});
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&book){persist();if(dirty&&book.id)push()}});
