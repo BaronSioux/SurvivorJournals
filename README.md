@@ -18,7 +18,7 @@ This gives your character one place for all of it, and it looks like something t
 
 | Page | What it's for |
 |---|---|
-| **Me** | Photo, name, age, professions, faction, a bit about them and a theme song (YouTube or SoundCloud link) |
+| **Me** | Photo, name, age, professions, faction, a bit about them and a theme song (YouTube, SoundCloud or Spotify link) |
 | **Loadout** | Guns, ammo type, condition, spare mags, backpack and clothes |
 | **Injuries** | Fresh wounds, healing ones and old scars |
 | **Lore** | Their story, on as many pages as you want |

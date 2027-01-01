@@ -121,11 +121,13 @@ function coverForm(){
 }
 
 /* ---- pages: every spread is a [left, right] pair of node lists ---- */
-/* ---- theme song: YouTube on the little TV, SoundCloud in the radio. Nothing loads until someone presses play. ---- */
-function songOf(v){ // only these two sites, and only the video or track itself, are ever put on the page
-  const m=String(v??"").slice(0,2000).match(/(?:https?:\/\/)?(?:[\w-]+\.)*(?:youtube(?:-nocookie)?\.com|youtu\.be|soundcloud\.com)\/[^\s"'<>]+/i);if(!m)return null;
+/* ---- theme song: YouTube on the little TV, SoundCloud and Spotify in the radio. Nothing loads until someone presses play. ---- */
+function songOf(v){ // only these three sites, and only the video or track itself, are ever put on the page
+  v=String(v??"").slice(0,2000).replace(/spotify:track:(?=\w{22}\b)/,"https://open.spotify.com/track/");
+  const m=v.match(/(?:https?:\/\/)?(?:[\w-]+\.)*(?:youtube(?:-nocookie)?\.com|youtu\.be|soundcloud\.com|open\.spotify\.com)\/[^\s"'<>]+/i);if(!m)return null;
   let u;try{u=new URL(/^https?:/i.test(m[0])?m[0]:"https://"+m[0])}catch{return null}
   const host=u.hostname.replace(/^(www|m|music)\./,""),p=u.pathname.split("/").filter(Boolean);
+  if(host==="open.spotify.com"){const i=p.indexOf("track"),t=p[i+1]||"";return i>=0&&i<2&&/^[A-Za-z0-9]{22}$/.test(t)?{on:"radio",id:t,spotify:true,link:"https://open.spotify.com/track/"+t}:null}
   if(host==="soundcloud.com"){
     const set=p[1]==="sets",n=set?3:2,ok=p.slice(0,n+1).every(x=>/^[\w-]{1,200}$/.test(x));
     if(!ok||p.length<n||/^(discover|search|you|stream|charts|feed|upload|settings|messages|pages|terms-of-use)$/.test(p[0])||(!set&&/^(tracks|likes|reposts|albums|popular-tracks|followers|following|comments)$/.test(p[1])))return null;
@@ -134,41 +136,57 @@ function songOf(v){ // only these two sites, and only the video or track itself,
   const id=host==="youtu.be"?p[0]:/^youtube(-nocookie)?\.com$/.test(host)?(p[0]==="watch"?u.searchParams.get("v"):/^(shorts|embed|live|v)$/.test(p[0])?p[1]:""):"";
   return /^[\w-]{11}$/.test(id||"")?{on:"tv",id,link:"https://www.youtube.com/watch?v="+id}:null;
 }
-const player=(src,title)=>make("iframe",{src,title,allow:"autoplay; encrypted-media; fullscreen; picture-in-picture",allowFullscreen:true,referrerPolicy:"strict-origin-when-cross-origin"});
-let radio="",tuned=0; // the radio's player sits above the book, so turning a page doesn't cut it off
-function radioOn(link){
-  radioOff();radio=link;
-  $("air").replaceChildren(player("https://w.soundcloud.com/player/?url="+encodeURIComponent(link)+"&auto_play=true&visual=false&show_comments=false&show_reposts=false&show_teaser=false&hide_related=true&buying=false&sharing=false&download=false&color=%23862817","SoundCloud player"));
-  $("soundBtn").classList.add("on");$("radioOff").hidden=false;follow();
+const player=(src,title)=>make("iframe",{src,title,allow:"autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture",allowFullscreen:true,referrerPolicy:"strict-origin-when-cross-origin"});
+const desk=matchMedia("(min-width:1021px) and (hover:hover) and (pointer:fine)");
+let radio="",kind="",tuned=0; // what's playing. Its player sits above the book, so turning a page doesn't cut it off
+function airOn(g){
+  airOff();radio=g.link;kind=g.on;const tv=kind==="tv";
+  $("air").replaceChildren(tv?player(`https://www.youtube-nocookie.com/embed/${g.id}?autoplay=1&playsinline=1&rel=0`,"YouTube player")
+    :g.spotify?player(`https://open.spotify.com/embed/track/${g.id}?utm_source=generator`,"Spotify player")
+    :player("https://w.soundcloud.com/player/?url="+encodeURIComponent(g.link)+"&auto_play=true&visual=false&show_comments=false&show_reposts=false&show_teaser=false&hide_related=true&buying=false&sharing=false&download=false&color=%23862817","SoundCloud player"));
+  $("air").deep=g.spotify?152:166;$("soundBtn").classList.add("on");$("radioOff").textContent=`turn the ${tv?"TV":"radio"} off`;$("radioOff").hidden=false;follow();
 }
-function radioOff(){
-  cancelAnimationFrame(tuned);if(!radio)return;radio="";$("air").replaceChildren();$("air").className="";$("air").at="";$("air").inert=true;$("soundBtn").classList.remove("on");$("radioOff").hidden=true;
-  for(const s of new Set([...document.querySelectorAll(".set.radio"),...spreads.flatMap(p=>p.x.flat()).filter(n=>n?.classList?.contains("radio"))]))s.reset();
+function airOff(){
+  cancelAnimationFrame(tuned);if(!radio)return;radio=kind="";const a=$("air");a.replaceChildren();a.className="";a.at="";a.inert=true;$("mini").hidden=true;$("soundBtn").classList.remove("on");$("radioOff").hidden=true;
+  for(const s of new Set([...$("leaves").querySelectorAll(".set"),...spreads.flatMap(p=>p.x.flat()).filter(n=>n?.classList?.contains("set"))]))s.reset();
 }
-function follow(){ // keeps the player in the drawn radio's window, and tucks it away on other pages
-  tuned=requestAnimationFrame(follow);const a=$("air"),f=a.firstChild,h=!finish&&!document.body.classList.contains("closed")&&$("leaves").querySelector(".set.radio .hole");
-  const r=h&&h.getBoundingClientRect(),c=h&&h.closest(".in").getBoundingClientRect(),seen=!!r&&r.width>0&&r.bottom>c.top+4&&r.top<c.bottom-4;
-  if(a.classList.contains("seen")!==seen){a.classList.toggle("seen",seen);a.inert=!seen}
-  if(!seen)return;const k=r.height/166,css=`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;clip-path:inset(${Math.max(0,c.top-r.top)}px 0 ${Math.max(0,r.bottom-c.bottom)}px 0 round 7px)`;
-  if(a.at!==css){a.at=css;a.style.cssText=css;f.style.cssText=`width:${r.width/k}px;height:166px;transform:scale(${k})`}
+function follow(){ // keeps the player in the drawn set's window. On other pages the radio is tucked away and the TV moves to the corner, still in view
+  tuned=requestAnimationFrame(follow);const a=$("air"),f=a.firstChild,tv=kind==="tv",h=!finish&&!document.body.classList.contains("closed")&&$("leaves").querySelector(".set .hole");
+  let r=h&&h.getBoundingClientRect(),c=h&&h.closest(".in").getBoundingClientRect(),seen=!!r&&r.width>0&&Math.min(r.bottom,c.bottom)-Math.max(r.top,c.top)>(tv?r.height*.6:4);
+  const mini=tv&&!seen;if(mini&&!desk.matches)return airOff();
+  if($("mini").hidden===mini){$("mini").hidden=!mini;if(mini)miniTo()}
+  a.classList.toggle("mini",mini);if(mini){r=$("mini").querySelector(".hole").getBoundingClientRect();c=r}
+  const show=seen||mini;if(a.classList.contains("seen")!==show||a.inert===show){a.classList.toggle("seen",show);a.inert=!show}
+  if(!show)return;const k=tv?1:r.height/a.deep,css=`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;clip-path:inset(${Math.max(0,c.top-r.top)}px 0 ${Math.max(0,r.bottom-c.bottom)}px 0 round 7px)`;
+  if(a.at!==css){a.at=css;a.style.cssText=css;f.style.cssText=`width:${r.width/k}px;height:${r.height/k}px;transform:scale(${k})`}
 }
-const tvOff=()=>{for(const s of $("leaves").querySelectorAll(".set.tv.playing"))s.reset()};
+let miniAt=null; // where the small TV was last dragged to
+function miniTo(x,y){
+  const m=$("mini"),w=m.offsetWidth,h=m.offsetHeight;if(x!==undefined)miniAt=[x,y];const [l,t]=miniAt||[innerWidth,innerHeight-50-h];
+  m.style.left=Math.max(6,Math.min(l,innerWidth-w-10))+"px";m.style.top=Math.max(6,Math.min(t,innerHeight-h-6))+"px";
+}
+$("mini").onpointerdown=e=>{if(e.target.closest("button"))return;e.preventDefault();const m=$("mini"),r=m.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;m.setPointerCapture(e.pointerId);
+  $("air").style.pointerEvents="none";m.onpointermove=q=>miniTo(q.clientX-dx,q.clientY-dy);m.onpointerup=m.onpointercancel=()=>{m.onpointermove=m.onpointerup=m.onpointercancel=null}};
+$("miniOff").onclick=airOff;
+addEventListener("resize",()=>$("mini").hidden||miniTo());
+const tvOff=()=>{for(const s of $("leaves").querySelectorAll(".set.tv.playing"))if(s.querySelector("iframe"))s.reset()}; // phones: the TV plays right on the page, and stops with it
 function songForm(problem,was){
-  ask("My song",[["link",problem||"Paste a YouTube or SoundCloud link",was??S.song]],v=>{
+  ask("My song",[["link",problem||"Paste a YouTube, SoundCloud or Spotify link",was??S.song]],v=>{
     const s=songOf(v.link);
-    if(!s)return songForm(/on\.soundcloud\.com/i.test(v.link)?"That's a short link. Open it in a browser, then copy the long one from the top:":"That's not a link to one YouTube video or SoundCloud song. Try another:",v.link);
-    radioOff();S.song=s.link;redraw()},S.song&&(()=>act("Song removed.",()=>{radioOff();S.song=""})));
-  $("form").querySelector("label").after(make("p",{className:"smallp",textContent:"Some YouTube songs are blocked from playing on other sites and just show up blank. Press play to test yours, and try another upload if it doesn't work. YouTube can also show ads unless you have an adblocker. YouTube songs stop when you flip the page, SoundCloud ones keep playing."}));
+    if(!s)return songForm(/on\.soundcloud\.com|spotify\.link/i.test(v.link)?"That's a short link. Open it in a browser, then copy the long one from the top:":"That's not a link to one YouTube, SoundCloud or Spotify song. Try another:",v.link);
+    airOff();S.song=s.link;redraw()},S.song&&(()=>act("Song removed.",()=>{airOff();S.song=""})));
+  $("form").querySelector("label").after(make("ul",{className:"notes"},...["YouTube: some songs are blocked on other sites and show up blank, so press play to test yours. It can show ads unless you have an adblocker. On phones it stops when you flip the page.",
+    "SoundCloud: keeps playing when you flip pages.","Spotify: people who aren't logged in to Spotify only hear a 30 second preview. Needs a second press on the player to start."].map(t=>make("li",{textContent:t}))));
 }
 function songSpot(){
   const g=songOf(S.song);if(!g)return editing?[make("h2",{textContent:"My song"}),btn("+ add a song",()=>songForm(),"btn addsong")]:[];
   const hole=make("div",{className:"hole"}),set=make("div",{className:"set "+g.on},make("div",{className:"frame"}),hole);
-  const play=btn("",()=>{set.classList.add("playing");
-    if(g.on==="tv"){radioOff();hole.replaceChildren(player(`https://www.youtube-nocookie.com/embed/${g.id}?autoplay=1&playsinline=1&rel=0`,"YouTube player"))}
-    else{radioOn(g.link);set.tune()}},"playbtn",{ariaLabel:"Play my song"});
+  const play=btn("",()=>{airOff();
+    if(g.on==="tv"&&!desk.matches){set.classList.add("playing");hole.replaceChildren(player(`https://www.youtube-nocookie.com/embed/${g.id}?autoplay=1&playsinline=1&rel=0`,"YouTube player"))}
+    else{airOn(g);set.tune()}},"playbtn",{ariaLabel:"Play my song"});
   set.reset=()=>{set.classList.remove("playing");hole.replaceChildren(play)};
   set.tune=()=>{set.classList.add("playing");hole.replaceChildren(make("span",{className:"tuning",textContent:"tuning in..."}))};
-  if(g.on==="radio"&&radio===g.link)set.tune();else set.reset();
+  if(radio===g.link)set.tune();else set.reset();
   return [make("h2",{textContent:"My song"}),set,g.on==="tv"&&make("p",{className:"notv"},"Blank screen? ",make("a",{href:g.link,target:"_blank",rel:"noopener noreferrer",textContent:"Open it on YouTube ↗"})),editing&&btn("change song",()=>songForm(),"link addsong")];
 }
 function mePages(){
@@ -315,7 +333,7 @@ function status(){
   const s=spreads[at];[...$("tabs").children].forEach((b,i)=>TABS[i]&&b.setAttribute("aria-current",TABS[i][0]===s.id));
   $("where").textContent=phone.matches?`${s.i+1}/${s.n}`:s.n>1?`${s.name} ${s.i+1} of ${s.n}`:s.name;$("prev").disabled=at===0;$("next").disabled=at===spreads.length-1}
 function redraw(){ // same page, fresh contents
-  if(radio&&radio!==songOf(S.song)?.link)radioOff();
+  if(radio&&radio!==songOf(S.song)?.link)airOff();
   finish?.();const tops=[L,R].map(p=>p?.firstChild.scrollTop||0),id=spreads[at]?.id,i=spreads[at]?.i||0;build();
   if(id){const same=spreads.map((s,n)=>n).filter(n=>spreads[n].id===id);at=same[Math.min(i,same.length-1)]}
   [L,R]=sheets();place();[L,R].forEach((p,n)=>{if(p)p.firstChild.scrollTop=tops[n]});
@@ -363,7 +381,7 @@ coverEl.onclick=()=>{
     swing(coverEl,L?[liner(),L]:[liner()],[R],true,1150,()=>{bl.style.visibility="";$("book").append(coverEl);place()},slide())},calm.matches?0:300);
 };
 function shut(){
-  pageSound();tvOff();radioOff();
+  pageSound();tvOff();airOff();
   finish?.();const bl=document.querySelector(".bl");bl.style.visibility="hidden";$("soundbox").hidden=true;
   swing(coverEl,L?[liner(),L]:[liner()],[R],false,950,()=>{bl.style.visibility="";$("book").append(coverEl);body.classList.add("closed");coverEl.classList.remove("undone");place()},slide());
 }
@@ -388,7 +406,7 @@ const quietLabel=()=>$("sfxBtn").textContent="sound effects: "+(quiet?"off":"on"
 $("sfxVol").oninput=e=>{level=+e.target.value;keep("journal-level",level);if(bus)bus.gain.value=level*2};$("sfxVol").onchange=pageSound;
 $("sfxBtn").onclick=()=>{quiet=!quiet;keep("journal-quiet",quiet?"1":null);quietLabel();};
 
-$("radioOff").onclick=radioOff;
+$("radioOff").onclick=airOff;
 $("soundBtn").onclick=()=>{const b=$("soundbox");b.hidden=!b.hidden;$("soundBtn").setAttribute("aria-expanded",!b.hidden)};
 
 /* ---- a blank journal, and a strict reader for journals made by other people ---- */
@@ -503,7 +521,7 @@ function reportBox(){
 /* ---- moving between the shelf, a journal of yours, and someone else's ---- */
 function setEditing(on){editing=on;body.classList.toggle("editing",on);$("pencil").textContent=on?"✓ done":"✎ edit";redraw();cover()}
 function openBook(d,mineToo){
-  finish?.();radioOff();at=0;L=R=null;spreads=[];body.classList.remove("home");body.classList.add("closed");coverEl.classList.remove("undone");$("book").append(coverEl);$("form").open&&$("form").close();$("soundbox").hidden=true;
+  finish?.();airOff();at=0;L=R=null;spreads=[];body.classList.remove("home");body.classList.add("closed");coverEl.classList.remove("undone");$("book").append(coverEl);$("form").open&&$("form").close();$("soundbox").hidden=true;
   S=tidy(d);$("pencil").hidden=!mineToo;$("report").hidden=mineToo||!viewing;$("share").textContent=mineToo?"share":"copy link";$("save").hidden=!mineToo;setEditing(mineToo);scrollTo(0,0);
 }
 async function openMine(b){
@@ -522,7 +540,7 @@ async function leave(){if(book){await persist();if(dirty&&book.id)await push()}b
 function removeBook(b){
   dropBook(b.lid).then(home);say("Took it off the shelf."+(b.id?" The shared link still works.":""),()=>putBook(b).then(home));
 }
-async function home(){radioOff();tvOff();
+async function home(){airOff();tvOff();
   finish?.();body.classList.add("home","closed");body.classList.remove("editing");editing=false;document.title="Survivor Journals";$("intro").hidden=$("example").hidden=false;
   const books=await allBooks();
   $("shelf").replaceChildren(...books.map(b=>{const n=b.S.label||b.S.fields?.[0]?.v||"My Journal",m=make("button",{type:"button",className:"mini",ariaLabel:"Open "+n,data:{cover:b.S.cover||"brown"},onclick:()=>location.hash="b="+b.lid},make("b",{textContent:n}),make("i"));

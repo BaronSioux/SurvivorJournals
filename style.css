@@ -333,3 +333,6 @@ html{background:#15110d}.home{background-attachment:fixed;background-repeat:no-r
 #air{position:fixed;left:0;top:0;width:234px;height:117px;z-index:3;overflow:hidden;opacity:0;pointer-events:none}#air.seen{opacity:1;pointer-events:auto}#air iframe{display:block;width:332px;height:166px;border:0;transform-origin:0 0}
 #tools #soundBtn.on{background:var(--red);color:#f3ecd4}#radioOff{display:block;margin-top:10px;text-decoration:underline;text-underline-offset:3px}
 .notv{margin:6px 0 0;text-align:center;font-size:16px;line-height:24px;color:#55462c}.notv a{color:var(--red)}
+#air.mini{z-index:36}#mini{position:fixed;z-index:35;width:346px;padding:10px 12px 12px;background:#cdbb90 url(images/right.webp) 62% 45%/340% 260%;box-shadow:0 1px 1px #0006,0 12px 28px #000b;cursor:grab;touch-action:none;user-select:none}#mini:active{cursor:grabbing}
+#mini .set{width:100%;margin:0}#mini .hole{background:#000}#miniOff{position:absolute;right:6px;top:4px;width:38px;height:38px;font:700 30px/38px Kalam,cursive;color:var(--red)}#miniOff:hover{background:#2a201518;border-radius:8px}
+.notes{margin:0 0 14px;padding-left:20px;font-size:17px;line-height:23px}.notes li{margin-bottom:5px}
