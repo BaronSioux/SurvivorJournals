@@ -318,3 +318,17 @@ html{background:#15110d}.home{background-attachment:fixed;background-repeat:no-r
 
 /* the turning leaf is always painted above the pages, instead of leaving it to 3D depth sorting */
 #book,#leaves{transform-style:flat}#stage{perspective:none}#leaves .leaf{transform-style:preserve-3d}
+
+/* ---- theme song ---- */
+.set{position:relative;width:min(100%,390px);margin:12px auto 0}
+.set.tv{aspect-ratio:300/278}.set.radio{aspect-ratio:300/186}
+.frame{position:absolute;inset:0;pointer-events:none;background:url(images/tv.svg) 0 0/100% 100%}.radio .frame{background-image:url(images/radio.svg)}
+.hole{position:absolute;z-index:1;overflow:hidden;background:#e2d3a6;border-radius:9px}.hole>*{position:absolute;inset:0;width:100%;height:100%;border:0}
+.tv .hole{left:7%;top:22.6%;width:68.7%;height:68.7%}.radio .hole{left:34.7%;top:38%;width:60%;height:48.6%}
+.playing .hole{background:#000}
+.playbtn{display:grid;place-items:center}.playbtn::before{content:"";width:60px;height:60px;border:2.5px solid var(--pen);border-radius:49% 51% 47% 53%/52% 48% 51% 49%}
+.playbtn::after{content:"";position:absolute;left:calc(50% - 7px);top:calc(50% - 12px);border-left:20px solid var(--pen);border-block:12px solid #0000}
+.playbtn:hover{background:#2a201514}.radio .playbtn::before{width:50px;height:50px}
+.tuning{display:grid;place-items:center;color:var(--pen)}.playing.radio .hole{background:#e2d3a6}.addsong{display:block;margin:10px auto 0}
+#air{position:fixed;left:0;top:0;width:234px;height:117px;z-index:3;overflow:hidden;opacity:0;pointer-events:none}#air.seen{opacity:1;pointer-events:auto}#air iframe{display:block;width:332px;height:166px;border:0;transform-origin:0 0}
+#tools #soundBtn.on{background:var(--red);color:#f3ecd4}#radioOff{display:block;margin-top:10px;text-decoration:underline;text-underline-offset:3px}

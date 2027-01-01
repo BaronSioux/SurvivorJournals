@@ -121,6 +121,55 @@ function coverForm(){
 }
 
 /* ---- pages: every spread is a [left, right] pair of node lists ---- */
+/* ---- theme song: YouTube on the little TV, SoundCloud in the radio. Nothing loads until someone presses play. ---- */
+function songOf(v){ // only these two sites, and only the video or track itself, are ever put on the page
+  const m=String(v??"").slice(0,2000).match(/(?:https?:\/\/)?(?:[\w-]+\.)*(?:youtube(?:-nocookie)?\.com|youtu\.be|soundcloud\.com)\/[^\s"'<>]+/i);if(!m)return null;
+  let u;try{u=new URL(/^https?:/i.test(m[0])?m[0]:"https://"+m[0])}catch{return null}
+  const host=u.hostname.replace(/^(www|m|music)\./,""),p=u.pathname.split("/").filter(Boolean);
+  if(host==="soundcloud.com"){
+    const set=p[1]==="sets",n=set?3:2,ok=p.slice(0,n+1).every(x=>/^[\w-]{1,200}$/.test(x));
+    if(!ok||p.length<n||/^(discover|search|you|stream|charts|feed|upload|settings|messages|pages|terms-of-use)$/.test(p[0])||(!set&&/^(tracks|likes|reposts|albums|popular-tracks|followers|following|comments)$/.test(p[1])))return null;
+    return {on:"radio",link:"https://soundcloud.com/"+p.slice(0,/^s-\w+$/.test(p[n]||"")?n+1:n).join("/")};
+  }
+  const id=host==="youtu.be"?p[0]:/^youtube(-nocookie)?\.com$/.test(host)?(p[0]==="watch"?u.searchParams.get("v"):/^(shorts|embed|live|v)$/.test(p[0])?p[1]:""):"";
+  return /^[\w-]{11}$/.test(id||"")?{on:"tv",id,link:"https://www.youtube.com/watch?v="+id}:null;
+}
+const player=(src,title)=>make("iframe",{src,title,allow:"autoplay; encrypted-media; fullscreen; picture-in-picture",allowFullscreen:true,referrerPolicy:"strict-origin-when-cross-origin"});
+let radio="",tuned=0; // the radio's player sits above the book, so turning a page doesn't cut it off
+function radioOn(link){
+  radioOff();radio=link;
+  $("air").replaceChildren(player("https://w.soundcloud.com/player/?url="+encodeURIComponent(link)+"&auto_play=true&visual=false&show_comments=false&show_reposts=false&show_teaser=false&hide_related=true&buying=false&sharing=false&download=false&color=%23862817","SoundCloud player"));
+  $("soundBtn").classList.add("on");$("radioOff").hidden=false;follow();
+}
+function radioOff(){
+  cancelAnimationFrame(tuned);if(!radio)return;radio="";$("air").replaceChildren();$("air").className="";$("air").at="";$("air").inert=true;$("soundBtn").classList.remove("on");$("radioOff").hidden=true;
+  for(const s of new Set([...document.querySelectorAll(".set.radio"),...spreads.flatMap(p=>p.x.flat()).filter(n=>n?.classList?.contains("radio"))]))s.reset();
+}
+function follow(){ // keeps the player in the drawn radio's window, and tucks it away on other pages
+  tuned=requestAnimationFrame(follow);const a=$("air"),f=a.firstChild,h=!finish&&!document.body.classList.contains("closed")&&$("leaves").querySelector(".set.radio .hole");
+  const r=h&&h.getBoundingClientRect(),c=h&&h.closest(".in").getBoundingClientRect(),seen=!!r&&r.width>0&&r.bottom>c.top+4&&r.top<c.bottom-4;
+  if(a.classList.contains("seen")!==seen){a.classList.toggle("seen",seen);a.inert=!seen}
+  if(!seen)return;const k=r.height/166,css=`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;clip-path:inset(${Math.max(0,c.top-r.top)}px 0 ${Math.max(0,r.bottom-c.bottom)}px 0 round 7px)`;
+  if(a.at!==css){a.at=css;a.style.cssText=css;f.style.cssText=`width:${r.width/k}px;height:166px;transform:scale(${k})`}
+}
+const tvOff=()=>{for(const s of $("leaves").querySelectorAll(".set.tv.playing"))s.reset()};
+function songForm(problem,was){
+  ask("My song",[["link",problem||"Paste a YouTube or SoundCloud link",was??S.song]],v=>{
+    const s=songOf(v.link);
+    if(!s)return songForm(/on\.soundcloud\.com/i.test(v.link)?"That's a short link. Open it in a browser, then copy the long one from the top:":"That's not a link to one YouTube video or SoundCloud song. Try another:",v.link);
+    radioOff();S.song=s.link;redraw()},S.song&&(()=>act("Song removed.",()=>{radioOff();S.song=""})));
+}
+function songSpot(){
+  const g=songOf(S.song);if(!g)return editing?[make("h2",{textContent:"My song"}),btn("+ add a song",()=>songForm(),"btn addsong")]:[];
+  const hole=make("div",{className:"hole"}),set=make("div",{className:"set "+g.on},make("div",{className:"frame"}),hole);
+  const play=btn("",()=>{set.classList.add("playing");
+    if(g.on==="tv"){radioOff();hole.replaceChildren(player(`https://www.youtube-nocookie.com/embed/${g.id}?autoplay=1&playsinline=1&rel=0`,"YouTube player"))}
+    else{radioOn(g.link);set.tune()}},"playbtn",{ariaLabel:"Play my song"});
+  set.reset=()=>{set.classList.remove("playing");hole.replaceChildren(play)};
+  set.tune=()=>{set.classList.add("playing");hole.replaceChildren(make("span",{className:"tuning",textContent:"tuning in..."}))};
+  if(g.on==="radio"&&radio===g.link)set.tune();else set.reset();
+  return [make("h2",{textContent:"My song"}),set,editing&&btn("change song",()=>songForm(),"link addsong")];
+}
 function mePages(){
   const photo=make("figure",{className:"snap"},S.main?picture(S.main,S.fields[0].v):make("div",{className:"empty",textContent:"no photo yet"}));
   const rows=S.fields.map(f=>make("div",{},
@@ -129,7 +178,7 @@ function mePages(){
     editing&&f!==S.fields[0]&&btn("×",()=>act("Line removed.",()=>S.fields.splice(S.fields.indexOf(f),1)),"link",{ariaLabel:"Remove "+f.k})));
   return [[[make("h1",{textContent:"Who I am"}),photo,picker(S.main?"change photo":"tape in a photo",false,p=>S.main=p,"link own"),make("dl",{className:"fields"},...rows),
      editing&&btn("+ add a line",()=>{S.fields.push({k:"New line",v:""});changed();redraw()},"link")],
-    [make("h1",{textContent:"About me"}),text(S,"about","a little about myself..."),make("h2",{textContent:"If you find this book"}),text(S,"found","bring it back to...")]]];
+    [make("h1",{textContent:"About me"}),text(S,"about","a little about myself..."),make("h2",{textContent:"If you find this book"}),text(S,"found","bring it back to..."),...songSpot()]]];
 }
 const STATES=[["Fresh","Fresh"],["Healing","Healing"],["Scar","Scar"],["Permanent","Permanent"]];
 function injuryPages(){
@@ -265,6 +314,7 @@ function status(){
   const s=spreads[at];[...$("tabs").children].forEach((b,i)=>TABS[i]&&b.setAttribute("aria-current",TABS[i][0]===s.id));
   $("where").textContent=phone.matches?`${s.i+1}/${s.n}`:s.n>1?`${s.name} ${s.i+1} of ${s.n}`:s.name;$("prev").disabled=at===0;$("next").disabled=at===spreads.length-1}
 function redraw(){ // same page, fresh contents
+  if(radio&&radio!==songOf(S.song)?.link)radioOff();
   finish?.();const tops=[L,R].map(p=>p?.firstChild.scrollTop||0),id=spreads[at]?.id,i=spreads[at]?.i||0;build();
   if(id){const same=spreads.map((s,n)=>n).filter(n=>spreads[n].id===id);at=same[Math.min(i,same.length-1)]}
   [L,R]=sheets();place();[L,R].forEach((p,n)=>{if(p)p.firstChild.scrollTop=tops[n]});
@@ -281,7 +331,7 @@ function swing(front,back,under,forward,ms,after,extra=[]){
   finish=end;anims[0].onfinish=end;
 }
 function turnTo(n){
-  if(!S||n<0||n>=spreads.length)return;finish?.();if(n===at)return;
+  if(!S||n<0||n>=spreads.length)return;finish?.();if(n===at)return;tvOff();
   pageSound();const fwd=n>at,oL=L,oR=R;at=n;const [nL,nR]=sheets();L=nL;R=nR;
   const blank=()=>make("div",{className:"pg L"});
   const old=document.activeElement;if(old&&$("leaves").contains(old))old.blur();
@@ -312,7 +362,7 @@ coverEl.onclick=()=>{
     swing(coverEl,L?[liner(),L]:[liner()],[R],true,1150,()=>{bl.style.visibility="";$("book").append(coverEl);place()},slide())},calm.matches?0:300);
 };
 function shut(){
-  pageSound();
+  pageSound();tvOff();radioOff();
   finish?.();const bl=document.querySelector(".bl");bl.style.visibility="hidden";$("soundbox").hidden=true;
   swing(coverEl,L?[liner(),L]:[liner()],[R],false,950,()=>{bl.style.visibility="";$("book").append(coverEl);body.classList.add("closed");coverEl.classList.remove("undone");place()},slide());
 }
@@ -337,12 +387,13 @@ const quietLabel=()=>$("sfxBtn").textContent="sound effects: "+(quiet?"off":"on"
 $("sfxVol").oninput=e=>{level=+e.target.value;keep("journal-level",level);if(bus)bus.gain.value=level*2};$("sfxVol").onchange=pageSound;
 $("sfxBtn").onclick=()=>{quiet=!quiet;keep("journal-quiet",quiet?"1":null);quietLabel();};
 
+$("radioOff").onclick=radioOff;
 $("soundBtn").onclick=()=>{const b=$("soundbox");b.hidden=!b.hidden;$("soundBtn").setAttribute("aria-expanded",!b.hidden)};
 
 /* ---- a blank journal, and a strict reader for journals made by other people ---- */
 const blank=()=>({label:"",sub:"private. put it back.",cover:"brown",main:"",
   fields:["Name","Alignment","Height","Age","Date of birth","Pre-war profession","Post-war profession","From","Faction","Status"].map(k=>({k,v:""})),
-  about:"",found:"",lore:["Before the Flash","After the Flash","Places I've been","Things I don't talk about"].map(title=>({id:uid(),title,text:""})),
+  about:"",found:"",song:"",lore:["Before the Flash","After the Flash","Places I've been","Things I don't talk about"].map(title=>({id:uid(),title,text:""})),
   events:[],photos:[],people:[],injuries:[],guns:[],wear:{pack:{name:"",cond:"",note:"",src:""},clothes:{name:"",cond:"",note:"",src:""}},items:[],log:[],money:0,today:"Day 1"});
 function tidy(d){ // keeps only the shapes this app knows, whatever was sent
   d=d&&typeof d==="object"?d:{};const b=blank();
@@ -351,7 +402,7 @@ function tidy(d){ // keeps only the shapes this app knows, whatever was sent
   const list=(v,max,f)=>(Array.isArray(v)?v:[]).slice(0,max).filter(x=>x&&typeof x==="object").map(x=>({id:t(x.id,40)||uid(),...f(x)}));
   const wear=w=>({name:t(w?.name,120),cond:one(w?.cond,CONDS),note:t(w?.note,1000),src:pic(w?.src)});
   const o={label:t(d.label,40),sub:"sub" in d?t(d.sub,60):b.sub,cover:one(d.cover,COVERS),main:pic(d.main),
-    fields:list(d.fields,40,x=>({k:t(x.k,60),v:t(x.v,300)})),about:t(d.about,20000),found:t(d.found,4000),
+    fields:list(d.fields,40,x=>({k:t(x.k,60),v:t(x.v,300)})),about:t(d.about,20000),found:t(d.found,4000),song:songOf(d.song)?.link||"",
     lore:list(d.lore,40,x=>({title:t(x.title,120),text:t(x.text,30000)})),events:list(d.events,400,x=>({d:t(x.d,60),t:t(x.t,4000),n:t(x.n,1000)})),
     photos:list(d.photos,40,x=>({src:pic(x.src),cap:t(x.cap,600)})).filter(x=>x.src),
     people:list(d.people,150,x=>({name:t(x.name,120),trust:one(x.trust,["Not sure yet",...TRUST.map(a=>a[0])]),met:t(x.met,300),debt:t(x.debt,300),note:t(x.note,3000),src:pic(x.src)})),
@@ -451,7 +502,7 @@ function reportBox(){
 /* ---- moving between the shelf, a journal of yours, and someone else's ---- */
 function setEditing(on){editing=on;body.classList.toggle("editing",on);$("pencil").textContent=on?"✓ done":"✎ edit";redraw();cover()}
 function openBook(d,mineToo){
-  finish?.();at=0;L=R=null;spreads=[];body.classList.remove("home");body.classList.add("closed");coverEl.classList.remove("undone");$("book").append(coverEl);$("form").open&&$("form").close();$("soundbox").hidden=true;
+  finish?.();radioOff();at=0;L=R=null;spreads=[];body.classList.remove("home");body.classList.add("closed");coverEl.classList.remove("undone");$("book").append(coverEl);$("form").open&&$("form").close();$("soundbox").hidden=true;
   S=tidy(d);$("pencil").hidden=!mineToo;$("report").hidden=mineToo||!viewing;$("share").textContent=mineToo?"share":"copy link";$("save").hidden=!mineToo;setEditing(mineToo);scrollTo(0,0);
 }
 async function openMine(b){
@@ -470,7 +521,7 @@ async function leave(){if(book){await persist();if(dirty&&book.id)await push()}b
 function removeBook(b){
   dropBook(b.lid).then(home);say("Took it off the shelf."+(b.id?" The shared link still works.":""),()=>putBook(b).then(home));
 }
-async function home(){
+async function home(){radioOff();tvOff();
   finish?.();body.classList.add("home","closed");body.classList.remove("editing");editing=false;document.title="Survivor Journals";$("intro").hidden=$("example").hidden=false;
   const books=await allBooks();
   $("shelf").replaceChildren(...books.map(b=>{const n=b.S.label||b.S.fields?.[0]?.v||"My Journal",m=make("button",{type:"button",className:"mini",ariaLabel:"Open "+n,data:{cover:b.S.cover||"brown"},onclick:()=>location.hash="b="+b.lid},make("b",{textContent:n}),make("i"));
