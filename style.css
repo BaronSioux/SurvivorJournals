@@ -345,3 +345,7 @@ html{background:#15110d}.home{background-attachment:fixed;background-repeat:no-r
 .fb time{color:#cbb98c;font-size:16px}.fb summary span{flex:1 1 220px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#cbb98c}.fb[open] summary span{visibility:hidden}.fb h4{margin:10px 0 0;font:700 17px/26px Kalam;color:#cbb98c}.fb .link{color:#e39a80}
 @media(max-width:640px){#home{padding-top:66px}}
 .added{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}.added a{color:#eadfbf}.added.new b::after{content:"new";margin-left:9px;padding:2px 7px 0;background:var(--red);color:#fff;font-size:14px;border-radius:4px}
+#devnote{display:none}.home #devnote:not([hidden]){display:block;position:relative;width:min(88%,420px);margin:8px auto 30px;padding:20px 20px 8px;background:#cdbb90 url(images/right.webp) 60% 40%/300% 260%;color:var(--pen);font:17px/23px var(--type);box-shadow:1px 4px 12px #000a;transform:rotate(-.8deg)}
+#devnote::before{content:"";position:absolute;left:calc(50% - 44px);top:-14px;width:88px;height:27px;background:url(images/tape.webp) center/100% 100%}#devnote h2{margin:0 0 6px;font:18px/26px var(--big);color:var(--pen)}#devnote p{margin:0 0 9px;color:var(--pen)}
+@media(min-width:1321px) and (min-height:640px){.home #devnote:not([hidden]){position:fixed;left:18px;bottom:50px;z-index:2;width:284px;margin:0}}
+@media(min-width:1321px) and (min-height:640px){body:has(#devnote:not([hidden])) #shelf{max-width:calc(100vw - 680px);margin-inline:auto}}

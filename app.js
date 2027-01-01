@@ -560,7 +560,7 @@ function removeBook(b){
   dropBook(b.lid).then(home);say("Took it off the shelf."+(b.id?" The shared link still works.":""),()=>putBook(b).then(home));
 }
 async function home(){airOff();tvOff();
-  finish?.();body.classList.add("home","closed");body.classList.remove("editing");editing=false;document.title="Survivor Journals";$("intro").hidden=$("example").hidden=false;
+  finish?.();body.classList.add("home","closed");body.classList.remove("editing");editing=false;document.title="Survivor Journals";$("intro").hidden=$("example").hidden=$("devnote").hidden=false;
   const books=await allBooks();
   $("shelf").replaceChildren(...books.map(b=>{const n=b.S.label||b.S.fields?.[0]?.v||"My Journal",m=make("button",{type:"button",className:"mini",ariaLabel:"Open "+n,data:{cover:b.S.cover||"brown"},onclick:()=>location.hash="b="+b.lid},make("b",{textContent:n}),make("i"));
     return make("div",{className:"onshelf"},m,make("small",{textContent:b.id?"shared":"only on this device"}),btn("throw out",()=>removeBook(b),"link"))}));
@@ -598,7 +598,7 @@ function when(t){ // "Jan 1, 2027, 6:02 PM (3 min ago)"
   return new Date(t).toLocaleString([],{dateStyle:"medium",timeStyle:"short"})+` (${m<1?"just now":m<60?m+" min ago":h<24?h+(h>1?" hours ago":" hour ago"):d+(d>1?" days ago":" day ago")})`;
 }
 async function admin(){
-  await home();$("intro").hidden=$("example").hidden=true;let k="";try{k=sessionStorage.getItem("admin")||""}catch{}
+  await home();$("intro").hidden=$("example").hidden=$("devnote").hidden=true;let k="";try{k=sessionStorage.getItem("admin")||""}catch{}
   const known=kept("journals-seen")?.split(","); // what was already there on the last visit
   const load=async()=>{
     let d;try{d=await api("/admin",{key:k});try{sessionStorage.setItem("admin",k)}catch{}}catch(x){k="";try{sessionStorage.removeItem("admin")}catch{}say(x.message);return login()}
