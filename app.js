@@ -47,7 +47,7 @@ function text(o,k,hint){
   requestAnimationFrame(grow);return t;
 }
 function picture(path,alt){
-  const i=make("img",{src:place_(path),alt:alt||"photo",decoding:"async"});
+  const i=make("img",{src:place_(path),alt:alt||"photo",decoding:"sync"});
   i.onerror=()=>{i.alt="photo missing"};
   if(files[path]?.fresh){i.classList.add("develop");setTimeout(()=>files[path].fresh=false,2500)}
   i.onclick=()=>{$("zoom").firstElementChild.src=i.src;$("zoom").showModal()};
@@ -274,7 +274,7 @@ function swing(front,back,under,forward,ms,after,extra=[]){
   const leaf=make("div",{className:"leaf"},f,b),cr=make("div",{className:"cast cr"}),cl=make("div",{className:"cast cl"});
   const scrolls=[front,...under].filter(p=>p?.classList?.contains("pg")).map(p=>[p.firstChild,p.firstChild.scrollTop]);
   $("leaves").replaceChildren(...under.filter(Boolean),cr,cl,leaf);scrolls.forEach(([e,t])=>e.scrollTop=t);
-  const k=[{transform:"rotateY(0deg)"},{transform:"rotateY(-38deg) skewY(-2.5deg)",offset:.28},{transform:"rotateY(-96deg) skewY(-4deg)",offset:.55},{transform:"rotateY(-150deg) skewY(-1.5deg)",offset:.8},{transform:"rotateY(-180deg)"}];
+  const k=[{transform:"perspective(2400px) rotateY(0deg)"},{transform:"perspective(2400px) rotateY(-38deg) skewY(-2.5deg)",offset:.28},{transform:"perspective(2400px) rotateY(-96deg) skewY(-4deg)",offset:.55},{transform:"perspective(2400px) rotateY(-150deg) skewY(-1.5deg)",offset:.8},{transform:"perspective(2400px) rotateY(-180deg)"}];
   const o={duration:calm.matches?1:ms,easing:"cubic-bezier(.45,.05,.3,1)",fill:"both",direction:forward?"normal":"reverse"};
   const anims=[leaf.animate(k,o),sf.animate({opacity:[0,.75,.9]},o),sb.animate({opacity:[.9,.75,0]},o),cr.animate({opacity:[.75,.3,0]},o),cl.animate({opacity:[0,.3,.75]},o),...extra.map(([e,kf])=>e.animate(kf,o))];
   let over=false;const end=()=>{if(over)return;over=true;finish=null;anims.forEach(a=>a.cancel());after()};
