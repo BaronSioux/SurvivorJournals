@@ -303,3 +303,14 @@ dialog p{margin:0 0 12px}dialog .warn{color:var(--red)}dialog .smallp{font-size:
 @media(max-width:350px){.head{flex-wrap:wrap;padding-bottom:6px}.secs button{gap:5px;padding-inline:6px;font-size:16px}}
 @media(max-width:820px){.secs button:last-child{grid-column:1/-1}}
 a.btn{color:inherit;text-decoration:none}
+
+/* example journal on the front page */
+#example{margin:46px auto 0;max-width:680px;padding-top:26px;border-top:1px solid #cbb98c33}
+#example h2{font:20px/36px var(--big);color:#cbb98c;border:0;margin:0 0 16px}
+#example a{display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none;text-align:left}
+#example .mini{flex:none;z-index:1;transform:rotate(-4deg)}#example a:hover .mini{transform:rotate(-2deg) translateY(-5px)}
+#example .print{flex:none;margin-left:-22px;padding:7px 7px 9px;background:#e9e1ca;transform:rotate(5deg);box-shadow:0 8px 16px #000a}#example .print img{display:block;width:176px;height:auto}
+#example .blurb{margin-left:30px;max-width:230px}#example q{display:block;font-size:21px;line-height:29px}#example small{display:block;font-size:16px;line-height:24px;color:#cbb98c;margin:6px 0}#example u{color:#e39a80}
+@media(max-width:640px){#example a{flex-wrap:wrap}#example .mini{width:128px;height:166px}#example .mini i{top:114px}#example .print img{width:146px}#example .blurb{flex:0 0 100%;max-width:none;margin:22px 0 0;text-align:center}}
+.mini b{text-align:center}
+html{background:#15110d}.home{background-attachment:fixed;background-repeat:no-repeat}

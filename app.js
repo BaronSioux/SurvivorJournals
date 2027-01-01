@@ -471,7 +471,7 @@ function removeBook(b){
   dropBook(b.lid).then(home);say("Took it off the shelf."+(b.id?" The shared link still works.":""),()=>putBook(b).then(home));
 }
 async function home(){
-  finish?.();body.classList.add("home","closed");body.classList.remove("editing");editing=false;document.title="Survivor Journals";$("intro").hidden=false;
+  finish?.();body.classList.add("home","closed");body.classList.remove("editing");editing=false;document.title="Survivor Journals";$("intro").hidden=$("example").hidden=false;
   const books=await allBooks();
   $("shelf").replaceChildren(...books.map(b=>{const n=b.S.label||b.S.fields?.[0]?.v||"My Journal",m=make("button",{type:"button",className:"mini",ariaLabel:"Open "+n,data:{cover:b.S.cover||"brown"},onclick:()=>location.hash="b="+b.lid},make("b",{textContent:n}),make("i"));
     return make("div",{className:"onshelf"},m,make("small",{textContent:b.id?"shared":"only on this device"}),btn("throw out",()=>removeBook(b),"link"))}));
@@ -505,7 +505,7 @@ setInterval(async()=>{if(!viewing||document.hidden)return;const v=viewing;try{co
 
 /* ---- admin: open the site with #admin ---- */
 async function admin(){
-  await home();$("intro").hidden=true;let k="";try{k=sessionStorage.getItem("admin")||""}catch{}
+  await home();$("intro").hidden=$("example").hidden=true;let k="";try{k=sessionStorage.getItem("admin")||""}catch{}
   const load=async()=>{
     let d;try{d=await api("/admin",{key:k});try{sessionStorage.setItem("admin",k)}catch{}}catch(x){k="";try{sessionStorage.removeItem("admin")}catch{}say(x.message);return login()}
     const tr=j=>{let sure=false;const del=btn("delete",async()=>{if(!sure){sure=true;del.textContent="sure?";return}try{await api("/j/"+j.id,{method:"DELETE",key:k});load()}catch(x){say(x.message)}},"link");
