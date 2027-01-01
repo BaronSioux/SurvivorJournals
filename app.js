@@ -421,20 +421,7 @@ $("say").onclick=()=>{
   popup("Feedback",area("think","What do you think of the site?",1500),area("want","What should I add?",1500),make("label",{},"Your name or Discord",who),para("Only BaronSioux can read this.","smallp"),oops,make("div",{className:"acts"},send,btn("cancel",()=>$("form").close())));
 };
 
-/* ---- news: a note on the front page that takes itself down. For the next update, change the words and the date. ---- */
-const NEWS={until:"2027-01-03T18:00:00+05:00",tag:"Update 1: theme songs!",lines:["Your survivor can have a theme song now. Open your journal, go to Me and press + add a song.","YouTube plays on a little TV. On a computer it follows you in the corner when you flip pages.","SoundCloud and Spotify play on a radio and keep going while you read.","Log in to Spotify to hear full songs. Without it you get a 30 second preview.","Some YouTube songs are blocked and show up blank, so test yours.","New feedback button in the top corner. Tell me what you think and what to add next.","Journals you already made are safe."]};
-function news(){$("news").hidden=!(Date.now()<Date.parse(NEWS.until))}
-$("news").textContent=NEWS.tag;$("news").onclick=()=>popup(NEWS.tag,make("ul",{className:"notes"},...NEWS.lines.map(t=>make("li",{textContent:t}))),make("div",{className:"acts"},btn("got it",()=>$("form").close())));
-news();setInterval(news,60000);
 
-/* ---- planned stuff: stays up until the words here are changed ---- */
-const PLANS={name:"Update 2",state:"Currently in works",when:"Planned for: as soon as it's done",list:[["Cover stickers","25 of them, including faction logos. Drag them, rotate them, slap them anywhere."],["Wendover map","drop pins, highlight areas and draw your routes."],["Community shelf","ask to put your journal on the front page so everyone can read it."],["Backups","save your journal as a file so you never lose it."],["Spotify playlists","play a whole playlist on your radio."]]};
-$("plans").onclick=()=>popup("Planned stuff:-",make("p",{className:"plan"},make("b",{textContent:PLANS.name}),make("span",{className:"works",textContent:PLANS.state}),make("small",{textContent:PLANS.when})),
-  make("ul",{className:"notes"},...PLANS.list.map(([b,t])=>make("li",{},make("b",{textContent:b+": "}),t))),para("Plans can change. Got an idea? Press the feedback button in the top corner.","smallp"),make("div",{className:"acts"},closeBtn()));
-
-/* ---- dev notes: change the words here ---- */
-const NOTES=["Baron here, Loving your journals and your theme songs (yes I can super-secretly check your journals, only shared ones ofc...don't ask why :)","Anyways, as I was saying, they are pretty peak, Love them for sure, I'll be adding a ton of more features, let me know if you would like to get anything added"];
-$("devnote").onclick=()=>popup("Dev notes",...NOTES.map(t=>para(t)),make("div",{className:"acts"},closeBtn()));
 $("soundBtn").onclick=()=>{const b=$("soundbox");b.hidden=!b.hidden;$("soundBtn").setAttribute("aria-expanded",!b.hidden)};
 
 /* ---- a blank journal, and a strict reader for journals made by other people ---- */
@@ -529,12 +516,13 @@ function shareBox(){
     popup("Share this journal",para("You'll get a link anyone can read. Only you can change it, and your edits show up on the same link."),para("Don't put private things in here, like your real name or photos of yourself.","warn"),make("div",{className:"acts"},go,closeBtn()));return;
   }
   const row=(v,note)=>make("div",{className:"linkrow"},make("input",{readOnly:true,value:v,ariaLabel:note,onfocus:e=>e.target.select()}),btn("copy",()=>copy(v,note)));
-  let sure=false;const stop=btn("stop sharing",async()=>{if(!sure){sure=true;stop.textContent="tap again to delete the shared copy";return}
+  let sure=false;const heads=para("Heads up: this link will stop working for good, everywhere you posted it. If you share again later, you get a new link. Just want to change something? Keep writing, your edits show up on the same link.","warn smallp");heads.hidden=true;
+  const stop=btn("stop sharing",async()=>{if(!sure){sure=true;heads.hidden=false;stop.textContent="yes, stop sharing";return}
     try{await fetchPhotos();await api("/j/"+b.id,{method:"DELETE",key:b.key});b.id=b.key="";b.rev=0;await bringHome(b);$("form").close();say("Not shared anymore. It's still on this device.")}catch(x){say(x.message)}},"link");
   popup("Shared",make("label",{},"Link for everyone"),row(viewLink(b.id),"Link copied."),
     make("label",{},"Your secret edit link"),row(editLink(b),"Secret link copied. Keep it safe."),
     para("Anyone with the secret link can change your journal. Save it somewhere: it's the only way to edit from another device, or if you clear this browser.","warn smallp"),
-    make("div",{className:"acts"},closeBtn(),stop));
+    heads,make("div",{className:"acts"},closeBtn(),stop));
 }
 // Photos that lived on the server are downloaded first, so the journal stays whole on this device.
 async function bringHome(b){dirty=true;for(const p of new Set((JSON.stringify(S).match(/"p\/[a-z0-9]+"/g)||[]).map(x=>x.slice(1,-1))))if(homeBlobs[p]){const l="local/"+uid();files[l]={url:URL.createObjectURL(homeBlobs[p]),blob:homeBlobs[p]};swap(S,p,l)}await persist();redraw()}
@@ -546,10 +534,39 @@ function reportBox(){
   popup("Report this journal",para("Use this for things that shouldn't be here, like real people's private info or gross photos."),why,make("div",{className:"acts"},btn("send",async()=>{try{await api(`/j/${viewing.id}/report`,{method:"POST",json:{why:why.value}});$("form").close();say("Reported. Thanks for looking out.")}catch(x){say(x.message)}}),closeBtn()));
 }
 
+/* ---- the notes on the front page. These are the first versions; the admin page saves newer ones on the server. ---- */
+const FIRST={
+  news:{on:true,tag:"Update 1: theme songs!",until:Date.parse("2027-01-03T18:00:00+05:00"),lines:["Your survivor can have a theme song now. Open your journal, go to Me and press + add a song.","YouTube plays on a little TV. On a computer it follows you in the corner when you flip pages.","SoundCloud and Spotify play on a radio and keep going while you read.","Log in to Spotify to hear full songs. Without it you get a 30 second preview.","Some YouTube songs are blocked and show up blank, so test yours.","New feedback button in the top corner. Tell me what you think and what to add next.","Journals you already made are safe."]},
+  plans:{on:true,name:"Update 2",state:"Currently in works",when:"Planned for: as soon as it's done",foot:"Plans can change. Got an idea? Press the feedback button in the top corner.",list:[["Cover stickers","25 of them, including faction logos. Drag them, rotate them, slap them anywhere."],["Wendover map","drop pins, highlight areas and draw your routes."],["Community shelf","ask to put your journal on the front page so everyone can read it."],["Backups","save your journal as a file so you never lose it."],["Spotify playlists","play a whole playlist on your radio."]]},
+  notes:{on:true,list:[{t:Date.parse("2027-01-01T20:39:00+05:00"),text:["Baron here, Loving your journals and your theme songs (yes I can super-secretly check your journals, only shared ones ofc...don't ask why :)","Anyways, as I was saying, they are pretty peak, Love them for sure, I'll be adding a ton of more features, let me know if you would like to get anything added"].join("\n\n")}]}};
+let words=FIRST;try{words=JSON.parse(kept("words"))||FIRST}catch{}
+const bullets=lines=>make("ul",{className:"notes"},...lines.map(t=>make("li",{textContent:t})));
+const showNews=n=>popup(n.tag||"Update",bullets(n.lines),make("div",{className:"acts"},btn("got it",()=>$("form").close())));
+const showPlans=p=>popup("Planned stuff:-",make("p",{className:"plan"},p.name&&make("b",{textContent:p.name}),p.state&&make("span",{className:"works",textContent:p.state}),p.when&&make("small",{textContent:p.when})),
+  make("ul",{className:"notes"},...p.list.map(([b,t])=>make("li",{},b&&make("b",{textContent:b+(t?": ":"")}),t))),p.foot&&para(p.foot,"smallp"),make("div",{className:"acts"},closeBtn()));
+function showNotes(n){ // one note per page: swipe, use the arrows, or press the left and right keys
+  const list=n.list,strip=make("div",{className:"strip",tabIndex:0,ariaLabel:"Dev notes"},...list.map(x=>make("article",{},x.t>0&&make("time",{textContent:new Date(x.t).toLocaleDateString([],{dateStyle:"medium"})}),...x.text.split(/\n+/).filter(t=>t.trim()).map(t=>para(t)))));
+  const where=make("span",{role:"status"}),at=()=>Math.round(strip.scrollLeft/(strip.clientWidth||1)),go=i=>strip.scrollTo({left:i*strip.clientWidth,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});
+  const back=btn("‹",()=>go(at()-1),"btn",{ariaLabel:"Newer note"}),on=btn("›",()=>go(at()+1),"btn",{ariaLabel:"Older note"});
+  const mark=()=>{const i=at();where.textContent=`${i+1} of ${list.length}`;back.disabled=i<=0;on.disabled=i>=list.length-1};strip.onscroll=mark;
+  strip.onkeydown=e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();go(at()+(e.key==="ArrowRight"?1:-1))}};
+  popup("Dev notes",strip,make("div",{className:"acts"},closeBtn(),list.length>1&&make("span",{className:"flip"},back,where,on)));mark();
+}
+let onAdmin=false;
+function showWords(){ // puts up the tags that are switched on
+  const {news:n,plans:p,notes:d}=words,newest=Math.max(0,...d.list.map(x=>x.t));
+  $("news").hidden=!n.on||!n.tag||(n.until>0&&Date.now()>=n.until);$("news").textContent=n.tag;
+  $("plans").hidden=!p.on;$("tags").hidden=onAdmin||($("news").hidden&&$("plans").hidden);
+  $("devnote").hidden=onAdmin||!d.on||!d.list.length;$("devnote").classList.toggle("fresh",newest>(+kept("note-seen")||0));
+}
+$("news").onclick=()=>showNews(words.news);$("plans").onclick=()=>showPlans(words.plans);
+$("devnote").onclick=()=>{keep("note-seen",String(Math.max(0,...words.notes.list.map(x=>x.t))));showWords();showNotes(words.notes)};
+showWords();setInterval(showWords,30000);
+
 /* ---- moving between the shelf, a journal of yours, and someone else's ---- */
 function setEditing(on){editing=on;body.classList.toggle("editing",on);$("pencil").textContent=on?"✓ done":"✎ edit";redraw();cover()}
 function openBook(d,mineToo){
-  finish?.();airOff();at=0;L=R=null;spreads=[];body.classList.remove("home");body.classList.add("closed");coverEl.classList.remove("undone");$("book").append(coverEl);$("form").open&&$("form").close();$("soundbox").hidden=true;
+  onAdmin=false;clearTimeout(adminTimer);finish?.();airOff();at=0;L=R=null;spreads=[];body.classList.remove("home");body.classList.add("closed");coverEl.classList.remove("undone");$("book").append(coverEl);$("form").open&&$("form").close();$("soundbox").hidden=true;
   S=tidy(d);$("pencil").hidden=!mineToo;$("report").hidden=mineToo||!viewing;$("share").textContent=mineToo?"share":"copy link";$("save").hidden=!mineToo;setEditing(mineToo);scrollTo(0,0);
 }
 async function openMine(b){
@@ -566,19 +583,19 @@ async function openMine(b){
 async function newBook(){const b={lid:uid(),S:blank(),photos:{},id:"",key:"",rev:0,t:Date.now()};await putBook(b).catch(()=>{});location.hash="b="+b.lid}
 async function leave(){if(book){await persist();if(dirty&&book.id)await push()}book=null;viewing=null}
 function removeBook(b){
-  dropBook(b.lid).then(home);say("Took it off the shelf."+(b.id?" The shared link still works.":""),()=>putBook(b).then(home));
+  dropBook(b.lid).then(()=>home());say("Took it off the shelf."+(b.id?" The shared link still works.":""),()=>putBook(b).then(()=>home()));
 }
-async function home(){airOff();tvOff();
-  finish?.();body.classList.add("home","closed");body.classList.remove("editing");editing=false;document.title="Survivor Journals";$("intro").hidden=$("example").hidden=$("devnote").hidden=false;
+async function home(admin){airOff();tvOff();onAdmin=admin===true;body.classList.toggle("admin",onAdmin);if(!onAdmin){clearTimeout(adminTimer);unsaved=false}
+  finish?.();body.classList.add("home","closed");body.classList.remove("editing");editing=false;document.title="Survivor Journals";$("intro").hidden=$("example").hidden=$("contact").hidden=false;showWords();
   const books=await allBooks();
   $("shelf").replaceChildren(...books.map(b=>{const n=b.S.label||b.S.fields?.[0]?.v||"My Journal",m=make("button",{type:"button",className:"mini",ariaLabel:"Open "+n,data:{cover:b.S.cover||"brown"},onclick:()=>location.hash="b="+b.lid},make("b",{textContent:n}),make("i"));
     return make("div",{className:"onshelf"},m,make("small",{textContent:b.id?"shared":"only on this device"}),btn("throw out",()=>removeBook(b),"link"))}));
   $("homeacts").replaceChildren(btn(books.length?"+ new journal":"start my journal",newBook,"btn big"),btn("I have an edit link",()=>ask("Open with a secret link",[["link","Paste your secret edit link",""]],v=>{const m=v.link.match(/e=([a-z0-9]+\.[a-z0-9]+)/);if(m)location.hash="e="+m[1];else say("That isn't a secret edit link.")})));
-  $("homenote").textContent=volatile?"This browser is blocking storage, so journals won't be kept. Try a normal window instead of a private one.":"Journals stay on this device until you share them. Clearing your browser data deletes the ones you haven't shared.";
+  $("homenote").textContent=volatile?"This browser is blocking storage, so journals won't be kept. Try a normal window instead of a private one.":"Journals stay on this device until you share them. Clearing your browser data deletes the ones you haven't shared. The site counts visits, but never who or where you are.";
 }
 async function view(id){
   try{const d=await api("/j/"+id);viewing={id,rev:d.rev};openBook(d.data,false)}
-  catch(x){await home();say(!API?"Sharing isn't switched on yet.":x.status===404?"That journal doesn't exist anymore.":x.message)}
+  catch(x){await home();if(API&&x.status===404)popup("This journal isn't shared anymore",para("Its owner stopped sharing it, or it was taken down. Nothing is wrong on your side."),para("If someone sent you this link, ask them for a new one. Links stop working for good when a journal is unshared."),make("div",{className:"acts"},closeBtn()));else say(!API?"Sharing isn't switched on yet.":x.message)}
 }
 async function route(){
   await leave();const h=location.hash.slice(1);let m;
@@ -601,28 +618,108 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden&&book){pers
 addEventListener("beforeunload",e=>{if(book?.id&&dirty)e.preventDefault()});
 setInterval(async()=>{if(!viewing||document.hidden)return;const v=viewing;try{const d=await api(`/j/${v.id}?rev=${v.rev}`);if(viewing===v&&!d.same){v.rev=d.rev;S=tidy(d.data);redraw();cover()}}catch{}},60000);
 
+/* ---- who's here: a random code that changes every day, and which journal is open. No names, addresses or places. ---- */
+const dayNow=()=>Math.floor((Date.now()+5*36e5)/864e5);
+let lastPing="";
+function ping(){
+  if(!API||document.hidden||onAdmin||kept("is-admin"))return;
+  const d=dayNow();let [day,v,...opened]=(kept("visit")||"").split(",");if(+day!==d||!v){v=Array.from(crypto.getRandomValues(new Uint8Array(18)),x=>(x%36).toString(36)).join("");opened=[]}
+  const j=viewing?.id||book?.id||"",o=!!viewing&&!opened.includes(j);if(o)opened.push(j);keep("visit",[d,v,...opened.slice(-200)].join(","));
+  const w=book&&editing?1:0;lastPing=j+w;fetch(API+"/ping",{method:"POST",body:JSON.stringify({v,j,w,o:o?1:0})}).catch(()=>{});
+}
+setInterval(ping,90000);setInterval(()=>{if((viewing?.id||book?.id||"")+(book&&editing?1:0)!==lastPing)ping()},4000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)ping()});
+
 /* ---- admin: open the site with #admin ---- */
 function when(t){ // "Jan 1, 2027, 6:02 PM (3 min ago)"
   const m=Math.max(0,Math.floor((Date.now()-t)/6e4)),h=Math.floor(m/60),d=Math.floor(h/24);
   return new Date(t).toLocaleString([],{dateStyle:"medium",timeStyle:"short"})+` (${m<1?"just now":m<60?m+" min ago":h<24?h+(h>1?" hours ago":" hour ago"):d+(d>1?" days ago":" day ago")})`;
 }
+let adminTimer=0,unsaved=false;
+addEventListener("beforeunload",e=>{if(onAdmin&&unsaved)e.preventDefault()});
 async function admin(){
-  await home();$("intro").hidden=$("example").hidden=$("devnote").hidden=true;let k="";try{k=sessionStorage.getItem("admin")||""}catch{}
-  const known=kept("journals-seen")?.split(","); // what was already there on the last visit
-  const load=async()=>{
-    let d;try{d=await api("/admin",{key:k});try{sessionStorage.setItem("admin",k)}catch{}}catch(x){k="";try{sessionStorage.removeItem("admin")}catch{}say(x.message);return login()}
-    const bin=path=>{let sure=false;const del=btn("delete",async()=>{if(!sure){sure=true;del.textContent="sure?";return}try{await api(path,{method:"DELETE",key:k});load()}catch(x){say(x.message)}},"link");return del};
-    const tr=j=>{const del=bin("/j/"+j.id);
-      return make("tr",{},make("td",{},make("a",{href:"#j="+j.id,target:"_blank",rel:"noopener",textContent:j.name||"(no name)"})),make("td",{textContent:when(j.updated)}),make("td",{textContent:j.photos}),make("td",{textContent:j.reports?`${j.reports}: ${j.why||"no reason given"}`:""}),make("td",{},del))};
-    const all=d.feedback||[],seen=+kept("feedback-seen")||0,fresh=all.filter(f=>f.t>seen).length;if(all.length)keep("feedback-seen",String(all[0].t));
-    const note=f=>make("details",{className:"fb"+(f.t>seen?" new":"")},make("summary",{},make("b",{textContent:f.who||"someone"}),make("time",{textContent:new Date(f.t).toLocaleString([],{dateStyle:"medium",timeStyle:"short"})}),make("span",{textContent:(f.think||f.want).slice(0,90)})),
-      f.think&&make("h4",{textContent:"What they think"}),f.think&&para(f.think),f.want&&make("h4",{textContent:"What to add"}),f.want&&para(f.want),bin("/feedback/"+f.id));
-    const isNew=j=>known?!known.includes(j.id):!!j.born,late=[...d.journals].sort((a,b)=>b.n-a.n),news=late.filter(isNew).length;keep("journals-seen",d.journals.map(j=>j.id).join(","));
-    const added=make("section",{className:"fbs"},make("h2",{textContent:"Newly added"+(news?` (${news} new)`:"")}),...(late.length?late.slice(0,Math.max(5,Math.min(news,30))).map(j=>make("div",{className:"fb added"+(isNew(j)?" new":"")},make("b",{},make("a",{href:"#j="+j.id,target:"_blank",rel:"noopener",textContent:j.name||"(no name)"})),make("time",{textContent:j.born?when(j.born):"shared before dates were saved"}))):[para("Nothing yet.")]));
-    $("shelf").replaceChildren(added,make("section",{className:"fbs"},make("h2",{textContent:`Feedback (${all.length}${fresh?`, ${fresh} new`:""})`}),...(all.length?all.map(note):[para("Nothing yet.")])),make("table",{className:"adm"},make("tr",{},...["Journal","Last change","Photos","Reports",""].map(t=>make("th",{textContent:t}))),...d.journals.map(tr)));
-    $("homenote").textContent=`${d.journals.length} shared journals, ${(d.bytes/1e6).toFixed(1)} MB of about 500 MB used.`;$("homeacts").replaceChildren(btn("refresh",load),btn("leave",()=>{try{sessionStorage.removeItem("admin")}catch{}location.hash=""}));
+  onAdmin=true;await home(true);$("intro").hidden=$("example").hidden=$("contact").hidden=true;showWords();
+  let k="",d=null,now=null,tab="now",open="";try{k=sessionStorage.getItem("admin")||"";tab=sessionStorage.getItem("admin-tab")||"now"}catch{}
+  const known=kept("journals-seen")?.split(","),seen=+kept("feedback-seen")||0; // what was already there on the last visit
+  const h2=t=>{const [,a,b]=t.match(/^(.*?)( \(.*\))?$/);return make("h2",{},a,b&&make("span",{textContent:b}))},sec=(...x)=>make("section",{className:"fbs"},...x),table=(heads,rows,c="")=>make("div",{className:"wide"},make("table",{className:"adm "+c},make("tr",{},...heads.map(t=>make("th",{textContent:t}))),...rows));
+  const td=(...x)=>make("td",{},...x.map(y=>typeof y==="number"?String(y):y)),n=(x,one,many=one+"s")=>`${x} ${x===1?one:many}`,link=j=>make("a",{href:"#j="+j.id,target:"_blank",rel:"noopener",textContent:j.name||"(no name)"});
+  const isNew=j=>known?!known.includes(j.id):!!j.born;
+  const put=async(path,o)=>{try{await api(path,{...o,key:k});return true}catch(x){say(x.message);return false}};
+  const twice=(text,sure,go)=>{let s=false;const b=btn(text,()=>{if(!s){s=true;b.textContent=sure;setTimeout(()=>{s=false;b.textContent=text},5000);return}go()},"link");return b};
+  const bin=path=>twice("delete","sure?",async()=>{if(await put(path,{method:"DELETE"}))load()});
+  let find="",sort="updated";
+
+  const tabs={
+    now(){
+      const big=(x,t)=>make("div",{className:"big"},make("b",{textContent:String(x)}),make("span",{textContent:t})),t=now?.days.find(x=>x.d===now.today)||{people:0,writers:0,opens:0},late=[...d.journals].sort((a,b)=>b.n-a.n),news=late.filter(isNew).length;
+      const bell=make("input",{type:"checkbox",checked:!!kept("admin-bell"),onchange:()=>keep("admin-bell",bell.checked?"1":null)});
+      return [sec(h2("Right now"),make("div",{className:"bigs"},big(now?.now??"...","on the site"),big(now?.reading??"...","reading a journal"),big(now?.writing??"...","writing in theirs")),
+          now?.on.length?make("ul",{className:"notes"},...now.on.map(j=>make("li",{},link(j),": "+[j.reading&&j.reading+" reading",j.writing&&"owner is writing"].filter(Boolean).join(", ")))):para("No shared journal is open right now."),
+          make("label",{className:"tick"},bell,"tell me when someone comes on (keep this page open)")),
+        sec(h2("Today"),make("div",{className:"bigs"},big(t.people,"people visited"),big(t.writers,"wrote something"),big(t.opens,"journals opened"))),
+        sec(h2("Newly added"+(news?` (${news} new)`:"")),...(late.length?late.slice(0,Math.max(5,Math.min(news,30))).map(j=>make("div",{className:"fb added"+(isNew(j)?" new":"")},make("b",{},link(j)),make("time",{textContent:j.born?when(j.born):"shared before dates were saved"}))):[para("Nothing yet.")])),
+        now?.days.length>1&&sec(h2("Last two weeks"),table(["Day","People","Wrote","Journals opened"],now.days.map(x=>make("tr",{},td(new Date(x.d*864e5).toLocaleDateString([],{dateStyle:"medium",timeZone:"UTC"})),td(x.people),td(x.writers),td(x.opens))))),
+        make("p",{className:"fine",textContent:"Each browser counts once a day. Yours isn't counted. People who leave drop off after about 3 minutes."})];
+    },
+    journals(){
+      const list=make("div"),draw=()=>{
+        const by={updated:j=>j.updated,added:j=>j.n,views:j=>j.views||0,photos:j=>j.photos,reports:j=>j.reports,name:0}[sort],q=find.toLowerCase(),rows=d.journals.filter(j=>!q||((j.name||"")+" "+(j.note||"")).toLowerCase().includes(q)).sort((a,b)=>by?by(b)-by(a):(a.name||"").localeCompare(b.name||""));
+        list.replaceChildren(rows.length?table(["Journal","Last change","Photos","Opened","Reports",""],rows.map(j=>make("tr",{className:j.reports?"bad":""},make("td",{className:isNew(j)?"new":""},link(j),j.note&&make("i",{textContent:j.note})),td(when(j.updated)),td(j.photos),td(j.views||0),td(j.reports?`${j.reports}: ${j.why||"no reason given"}`:"",!!j.reports&&make("br"),!!j.reports&&btn("it's fine, clear",async()=>{if(await put("/mark/"+j.id,{method:"PUT",json:{clear:1}}))load()},"link")),
+          td(btn(j.note?"edit note":"add note",()=>ask("Your note about "+(j.name||"this journal"),[["v","Only you can see this",j.note||"","text",true]],async v=>{if(await put("/mark/"+j.id,{method:"PUT",json:v}))load()}),"link")," ",bin("/j/"+j.id))))):para("No journals match."))};
+      const box=make("input",{type:"search",placeholder:"find a name or a note",value:find,ariaLabel:"Find a journal",oninput:()=>{find=box.value;draw()}}),pick=make("select",{ariaLabel:"Sort by",onchange:()=>{sort=pick.value;draw()}},...[["updated","last changed"],["added","newest"],["views","most opened"],["photos","most photos"],["reports","reported first"],["name","A to Z"]].map(([value,textContent])=>make("option",{value,textContent})));pick.value=sort;draw();
+      return [sec(h2(`Journals (${d.journals.length})`),make("div",{className:"bar"},box,pick),list)];
+    },
+    feedback(){
+      const rank={"":0,planned:1,done:2,nope:2},all=[...d.feedback].sort((a,b)=>rank[a.mark||""]-rank[b.mark||""]||b.t-a.t),fresh=all.filter(f=>f.t>seen).length;
+      const note=f=>{const pick=make("select",{ariaLabel:"Mark as",onchange:async()=>{if(await put("/mark/"+f.id,{method:"PUT",json:{v:pick.value}}))load()}},...[["","not sorted yet"],["planned","planned"],["done","done"],["nope","not doing it"]].map(([value,textContent])=>make("option",{value,textContent})));pick.value=f.mark||"";
+        const e=make("details",{className:"fb"+(f.t>seen?" new":"")+(rank[f.mark]===2?" over":""),open:open===f.id,ontoggle:()=>{if(e.open)open=f.id;else if(open===f.id)open=""}},make("summary",{},make("b",{textContent:f.who||"someone"}),f.mark&&make("em",{textContent:f.mark}),make("time",{textContent:when(f.t)}),make("span",{textContent:(f.think||f.want).slice(0,90)})),
+          f.think&&make("h4",{textContent:"What they think"}),f.think&&para(f.think),f.want&&make("h4",{textContent:"What to add"}),f.want&&para(f.want),make("div",{className:"bar"},pick,bin("/feedback/"+f.id)));return e};
+      return [sec(h2(`Feedback (${all.length}${fresh?`, ${fresh} new`:""})`),...(all.length?all.map(note):[para("Nothing yet.")]))];
+    },
+    front(){return [editor()]},
+    removed(){return [sec(h2("Removed journals"),d.gone.length?table(["Journal","When","Who did it","Old link"],d.gone.map(g=>make("tr",{},td(g.name||"(no name)"),td(when(g.t)),td(g.who==="admin"?"you":"the owner stopped sharing"),td(g.id)))):para("None yet. Journals removed from now on show up here for 30 days, so you can tell why a link stopped working."))]},
   };
-  const login=()=>ask("Admin",[["k","Admin password","","password"]],v=>{k=v.k;load()});
-  k?load():login();
+  let form=null;const editor=()=>form??=buildEditor();
+  function buildEditor(){
+    const w=structuredClone(words),later=make("span",{role:"status"}),touch=()=>{unsaved=true;later.textContent="not saved yet"};
+    const tick=(o,t)=>{const e=make("input",{type:"checkbox",checked:o.on,onchange:()=>{o.on=e.checked;touch()}});return make("label",{className:"tick"},e,t)};
+    const line=(o,key,t,max)=>{const e=make("input",{value:o[key],maxLength:max,oninput:()=>{o[key]=e.value;touch()}});return make("label",{},t,e)};
+    const area=(t,value,set,rows,max=8000)=>{const e=make("textarea",{value,rows,maxLength:max,oninput:()=>{set(e.value);touch()}});return make("label",{},t,e)};
+    const rows=v=>v.split("\n").map(x=>x.trim()).filter(Boolean),local=t=>{if(!t)return"";const x=new Date(t);return new Date(t-x.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
+    const until=make("input",{type:"datetime-local",value:local(w.news.until),onchange:()=>{w.news.until=until.value?new Date(until.value).getTime():0;touch()}}),inDays=x=>btn(x?`in ${x} days`:"never",()=>{w.news.until=x?Date.now()+x*864e5:0;until.value=local(w.news.until);touch()},"link");
+    const notes=make("div"),drawNotes=()=>notes.replaceChildren(...w.notes.list.map((x,i)=>make("div",{className:"card"},area(x.t?new Date(x.t).toLocaleDateString([],{dateStyle:"medium"}):"Note",x.text,v=>x.text=v,4,2000),
+      make("div",{className:"bar"},i>0&&btn("move up",()=>{w.notes.list.splice(i-1,0,...w.notes.list.splice(i,1));touch();drawNotes()},"link"),twice("delete","sure?",()=>{w.notes.list.splice(i,1);touch();drawNotes()})))));drawNotes();
+    const save=btn("save changes",async()=>{save.disabled=true;
+      try{const r=await api("/site",{method:"PUT",key:k,json:w});words=r.words;keep("words",JSON.stringify(words));unsaved=false;form=null;showWords();render();say("Saved. It's on the front page now.")}catch(x){say(x.message)}save.disabled=false});
+    return make("div",{className:"editor"},
+      sec(h2("Update note"),tick(w.news,"show it"),line(w.news,"tag","Words on the tag",60),area("What's new, one thing per line",w.news.lines.join("\n"),v=>w.news.lines=rows(v),7),make("label",{},"Takes itself down on (empty means never)",until),make("div",{className:"bar"},inDays(2),inDays(7),inDays(0)),btn("see how it looks",()=>showNews(w.news))),
+      sec(h2("Planned stuff"),tick(w.plans,"show it"),line(w.plans,"name","Name",60),line(w.plans,"state","Red label",60),line(w.plans,"when","Line under it",120),area("What's coming, one per line, like:   Name: what it does",w.plans.list.map(([a,b])=>a+(a&&b?": ":"")+b).join("\n"),v=>w.plans.list=rows(v).map(x=>{const i=x.indexOf(":");return i>0&&i<=60?[x.slice(0,i).trim(),x.slice(i+1).trim()]:["",x]}),7),line(w.plans,"foot","Last line",300),btn("see how it looks",()=>showPlans(w.plans))),
+      sec(h2("Dev notes"),tick(w.notes,"show them"),para("The first one shows first. People swipe to see the rest."),btn("+ new note",()=>{w.notes.list.unshift({t:Date.now(),text:""});touch();drawNotes();notes.querySelector("textarea").focus()}),notes,btn("see how they look",()=>{const l=w.notes.list.filter(x=>x.text.trim());l.length?showNotes({list:l}):say("Write a note first.")})),
+      make("div",{className:"savebar"},save,later,btn("undo my changes",()=>{unsaved=false;form=null;render()},"link")));
+  }
+  const nav=make("div",{className:"atabs",role:"tablist"}),out=make("div",{className:"apage"});
+  function render(){
+    if(!d||!onAdmin)return;const fresh=d.feedback.filter(f=>f.t>seen).length,bad=d.journals.filter(j=>j.reports).length;
+    nav.replaceChildren(...[["now","Visitors",now?.now],["journals","Journals",bad&&bad+" reported"],["feedback","Feedback",fresh&&fresh+" new"],["front","Front page"],["removed","Removed"]].map(([id,t,x])=>btn(t+(x?` (${x})`:""),()=>{tab=id;try{sessionStorage.setItem("admin-tab",id)}catch{}render()},"btn",{role:"tab",ariaSelected:String(tab===id)})));
+    out.replaceChildren(...(tabs[tab]||tabs.now)().filter(Boolean));$("shelf").replaceChildren(nav,out);
+    document.title=(now?.now?`(${now.now}) `:"")+"Admin";
+  }
+  const live=async()=>{ // asks who's here twice a minute while this page is open
+    clearTimeout(adminTimer);if(!onAdmin)return;
+    if(!document.hidden||kept("admin-bell"))try{const was=now?.now,r=await api("/live",{key:k});if(!onAdmin)return;now=r;
+      if(was!==undefined&&r.now>was&&kept("admin-bell")){say(n(r.now,"person","people")+" on the site now.");pageSound()}
+      if(tab==="now"&&!out.contains(document.activeElement))render();else document.title=(r.now?`(${r.now}) `:"")+"Admin"}catch{}
+    clearTimeout(adminTimer);if(onAdmin)adminTimer=setTimeout(live,30000);
+  };
+  const load=async()=>{
+    try{const [x,w]=await Promise.all([api("/admin",{key:k}),api("/site").catch(()=>({}))]);d=x;if(w.words&&!unsaved){words=w.words;keep("words",JSON.stringify(words));form=null;showWords()}try{sessionStorage.setItem("admin",k)}catch{}keep("is-admin","1");$("toast").hidden=true}catch(x){say(x.message);if(x.status!==401)return;k="";try{sessionStorage.removeItem("admin")}catch{}return login()}
+    if(!onAdmin)return;if(d.feedback.length)keep("feedback-seen",String(Math.max(...d.feedback.map(f=>f.t))));keep("journals-seen",d.journals.map(j=>j.id).join(","));
+    $("homenote").textContent=`${n(d.journals.length,"shared journal")}, ${(d.bytes/1e6).toFixed(1)} MB of about 500 MB used.`;$("homeacts").replaceChildren(btn("refresh",()=>{load();live()}),btn("leave",()=>{if(unsaved&&!confirmLeave())return;try{sessionStorage.removeItem("admin")}catch{}location.hash=""}));
+    render();
+  };
+  let warned=false;const confirmLeave=()=>{if(warned)return true;warned=true;say("You have changes you haven't saved. Press leave again to drop them.");return false};
+  const login=()=>ask("Admin",[["k","Admin password","","password"]],async v=>{k=v.k;await load();if(d)live()});
+  if(k){await load();if(d)live()}else login();
 }
-route();
+route().then(ping,ping);
+if(API)api("/site").then(d=>{if(d.words){words=d.words;keep("words",JSON.stringify(words));showWords()}}).catch(()=>{});

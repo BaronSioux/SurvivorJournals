@@ -46,7 +46,8 @@ Got more than one character? They all sit together on your shelf.
 - **Don't show the secret link to anyone** you don't want editing your journal.
 - **Journals you haven't shared are only on your device.** Clearing your browser data deletes them.
 - **There's no public list of journals.** People can only open yours if they have the link. Anyone who has it can pass it on, though, and BaronSioux can see shared journals to remove bad ones.
-- **Changed your mind?** Press **share**, then **stop sharing**. The shared copy is deleted and yours stays on your device.
+- **Changed your mind?** Press **share**, then **stop sharing**. The shared copy is deleted and yours stays on your device. The old link never works again, and sharing later gives you a new one.
+- **The site counts visits,** like how many people are on and how often a shared journal is opened. It uses a random code that changes every day, so it can't tell who or where you are.
 
 ## Please don't
 

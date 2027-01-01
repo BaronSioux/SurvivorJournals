@@ -18,6 +18,12 @@ const setup = DB => made ??= DB.batch([
   "CREATE INDEX IF NOT EXISTS pj ON p (j, size)",
   "CREATE TABLE IF NOT EXISTS hits (k TEXT PRIMARY KEY, n INTEGER, t INTEGER)",
   "CREATE TABLE IF NOT EXISTS born (id TEXT PRIMARY KEY, t INTEGER)",
+  "CREATE TABLE IF NOT EXISTS site (k TEXT PRIMARY KEY, v TEXT, t INTEGER)",
+  "CREATE TABLE IF NOT EXISTS seen (d INTEGER, v TEXT, t INTEGER, j TEXT, w INTEGER, wrote INTEGER, PRIMARY KEY (d,v)) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS days (d INTEGER PRIMARY KEY, people INTEGER, writers INTEGER, opens INTEGER)",
+  "CREATE TABLE IF NOT EXISTS views (j TEXT PRIMARY KEY, n INTEGER, t INTEGER)",
+  "CREATE TABLE IF NOT EXISTS gone (id TEXT PRIMARY KEY, name TEXT, t INTEGER, who TEXT)",
+  "CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, v TEXT)",
   "CREATE TABLE IF NOT EXISTS f (id TEXT PRIMARY KEY, t INTEGER, who TEXT, think TEXT, want TEXT)",
 ].map(q => DB.prepare(q))).catch(e => { made = null; throw e; });
 
@@ -27,6 +33,24 @@ async function tooMany(req, env, what, max) {
   const r = await env.DB.prepare("INSERT INTO hits VALUES (?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1 RETURNING n").bind(k, hour).first();
   if (r.n === 1) await env.DB.prepare("DELETE FROM hits WHERE t<?").bind(hour - 1).run();
   return r.n > max;
+}
+// Only wrong admin passwords are counted, so the real admin never gets locked out by using the page.
+async function keepOut(req, env, ok) {
+  const hour = Math.floor(Date.now() / 36e5), k = `wrong:${hour}:${(await hash((env.ADMIN_KEY || "") + req.headers.get("cf-connecting-ip"))).slice(0, 20)}`;
+  const r = await env.DB.prepare("SELECT n FROM hits WHERE k=?").bind(k).first();
+  if (r?.n >= 30) return fail(429, "Too many tries. Wait an hour.");
+  if (ok) return null;
+  await tooMany(req, env, "wrong", 30); return fail(401, "Wrong admin password.");
+}
+const today = () => Math.floor((Date.now() + 5 * 36e5) / 864e5); // days start at midnight in Pakistan
+const str = (v, n) => typeof v === "string" ? v.trim().slice(0, n) : "";
+function siteWords(q) { // the words on the front page that the admin can change
+  const list = (v, n, f) => (Array.isArray(v) ? v : []).slice(0, n).map(f).filter(Boolean), at = v => Number.isFinite(v) && v > 0 && v < 4e12 ? Math.floor(v) : 0;
+  return {
+    news: { on: !!q?.news?.on, tag: str(q?.news?.tag, 60), until: at(q?.news?.until), lines: list(q?.news?.lines, 20, x => str(x, 400)) },
+    plans: { on: !!q?.plans?.on, name: str(q?.plans?.name, 60), state: str(q?.plans?.state, 60), when: str(q?.plans?.when, 120), foot: str(q?.plans?.foot, 300), list: list(q?.plans?.list, 20, x => Array.isArray(x) && (str(x[0], 60) || str(x[1], 400)) ? [str(x[0], 60), str(x[1], 400)] : null) },
+    notes: { on: !!q?.notes?.on, list: list(q?.notes?.list, 30, x => str(x?.text, 2000) ? { t: at(x.t), text: str(x.text, 2000) } : null) },
+  };
 }
 function imageType(b) {
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
@@ -51,9 +75,51 @@ async function handle(req, env) {
   }
   if (a === "s" && id && m === "GET") { // link preview for Discord; people are sent on to the journal
     const r = /^[a-z0-9]{6,20}$/.test(id) ? await DB.prepare("SELECT name,main FROM j WHERE id=? AND rev>0").bind(id).first() : null;
-    const to = SITE + (r ? "#j=" + id : ""), title = r?.name || "Survivor's journal";
-    return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="theme-color" content="#5b3a20"><meta property="og:site_name" content="Survivor Journals"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="Private. Put it back.">${r?.main ? `<meta property="og:image" content="${esc(url.origin + "/" + r.main)}">` : ""}<meta http-equiv="refresh" content="0;url=${esc(to)}"></head><body><a href="${esc(to)}">Open the journal</a></body></html>`,
-      { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", "content-security-policy": "default-src 'none'", "x-content-type-options": "nosniff" } });
+    const to = SITE + "#j=" + encodeURIComponent(id), title = r ? r.name || "Survivor's journal" : "This journal isn't shared anymore";
+    return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="theme-color" content="#5b3a20"><meta property="og:site_name" content="Survivor Journals"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${r ? "Private. Put it back." : "Ask whoever sent this for a new link."}">${r?.main ? `<meta property="og:image" content="${esc(url.origin + "/" + r.main)}">` : ""}<meta http-equiv="refresh" content="0;url=${esc(to)}"></head><body><a href="${esc(to)}">Open the journal</a></body></html>`,
+      { headers: { "content-type": "text/html; charset=utf-8", "cache-control": r ? "public, max-age=300" : "no-store", "content-security-policy": "default-src 'none'", "x-content-type-options": "nosniff" } });
+  }
+  if (a === "site") {
+    if (m === "GET") { const r = await DB.prepare("SELECT v FROM site WHERE k='words'").first(); return json({ words: r ? JSON.parse(r.v) : null }); }
+    if (m !== "PUT") return fail(405, "Not allowed.");
+    const no = await keepOut(req, env, await isAdmin()); if (no) return no;
+    const raw = await req.text(); if (raw.length > 120000) return fail(413, "That's too much writing for the front page.");
+    let q; try { q = JSON.parse(raw); } catch { return fail(400, "That didn't arrive in one piece."); }
+    const words = siteWords(q);
+    await DB.prepare("INSERT INTO site VALUES ('words',?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v,t=excluded.t").bind(JSON.stringify(words), Date.now()).run();
+    return json({ words });
+  }
+  if (a === "ping" && m === "POST") { // a visitor is here. The code is random and changes every day: no names, addresses or places are kept
+    const raw = await req.text(); let q; try { q = JSON.parse(raw.slice(0, 300)) || {}; } catch { q = {}; }
+    const v = /^[a-z0-9]{12,24}$/.test(q.v || "") ? String(q.v) : "", jid = /^[a-z0-9]{6,20}$/.test(q.j || "") ? String(q.j) : "", wr = q.w ? 1 : 0, d = today(), now = Date.now();
+    if (!v) return fail(400, "No.");
+    const old = await DB.prepare("SELECT t,j,w,wrote FROM seen WHERE d=? AND v=?").bind(d, v).first(), go = [];
+    if (!old) {
+      if (await tooMany(req, env, "visit", 40)) return json({ ok: true });
+      go.push(DB.prepare("INSERT OR IGNORE INTO seen VALUES (?,?,?,?,?,?)").bind(d, v, now, jid, wr, wr), DB.prepare("INSERT INTO days VALUES (?,1,?,0) ON CONFLICT(d) DO UPDATE SET people=people+1,writers=writers+?").bind(d, wr, wr), DB.prepare("DELETE FROM seen WHERE d<?").bind(d - 1));
+    } else if (now - old.t > 45000 || (now - old.t > 2000 && (old.j !== jid || old.w !== wr))) {
+      go.push(DB.prepare("UPDATE seen SET t=?,j=?,w=?,wrote=MAX(wrote,?) WHERE d=? AND v=?").bind(now, jid, wr, wr, d, v));
+      if (wr && !old.wrote) go.push(DB.prepare("UPDATE days SET writers=writers+1 WHERE d=?").bind(d));
+    }
+    if (q.o && jid && await DB.prepare("SELECT 1 x FROM j WHERE id=? AND rev>0").bind(jid).first() && !await tooMany(req, env, "open", 120))
+      go.push(DB.prepare("INSERT INTO views VALUES (?,1,?) ON CONFLICT(j) DO UPDATE SET n=n+1,t=excluded.t").bind(jid, now), DB.prepare("INSERT INTO days VALUES (?,0,0,1) ON CONFLICT(d) DO UPDATE SET opens=opens+1").bind(d));
+    if (go.length) await DB.batch(go);
+    return json({ ok: true });
+  }
+  if (a === "live" && m === "GET") {
+    const no = await keepOut(req, env, await isAdmin()); if (no) return no;
+    const d = today(), r = await DB.prepare("SELECT seen.j,seen.w,j.name FROM seen LEFT JOIN j ON j.id=seen.j WHERE seen.d>=? AND seen.t>?").bind(d - 1, Date.now() - 200000).all();
+    const on = {}; for (const x of r.results) if (x.j && x.name !== null) (on[x.j] ??= { id: x.j, name: x.name, reading: 0, writing: 0 })[x.w ? "writing" : "reading"]++;
+    const days = await DB.prepare("SELECT * FROM days ORDER BY d DESC LIMIT 14").all();
+    return json({ now: r.results.length, writing: r.results.filter(x => x.w).length, reading: r.results.filter(x => x.j && !x.w).length, on: Object.values(on), today: d, days: days.results });
+  }
+  if (a === "mark" && id && m === "PUT") { // the admin's own note on a journal or piece of feedback, or clearing reports
+    const no = await keepOut(req, env, await isAdmin()); if (no) return no;
+    const q = await req.json().catch(() => ({})), v = str(q?.v, 300);
+    if (q?.clear) await DB.prepare("UPDATE j SET reports=0,why=NULL WHERE id=?").bind(id).run();
+    else if (v) await DB.prepare("INSERT INTO notes VALUES (?,?) ON CONFLICT(id) DO UPDATE SET v=excluded.v").bind(id, v).run();
+    else await DB.prepare("DELETE FROM notes WHERE id=?").bind(id).run();
+    return json({ ok: true });
   }
   if (a === "feedback") { // anyone can send it, only the admin can read or delete it
     if (m === "POST" && !id) {
@@ -67,19 +133,18 @@ async function handle(req, env) {
       return json({ ok: true });
     }
     if (m === "DELETE" && id) {
-      if (await tooMany(req, env, "admin", 60)) return fail(429, "Too many tries. Wait an hour.");
-      if (!await isAdmin()) return fail(401, "Wrong admin password.");
-      await DB.prepare("DELETE FROM f WHERE id=?").bind(id).run();
+      const no = await keepOut(req, env, await isAdmin()); if (no) return no;
+      await DB.batch([DB.prepare("DELETE FROM f WHERE id=?").bind(id), DB.prepare("DELETE FROM notes WHERE id=?").bind(id)]);
       return json({ ok: true });
     }
     return fail(405, "Not allowed.");
   }
   if (a === "admin" && m === "GET") {
-    if (await tooMany(req, env, "admin", 60)) return fail(429, "Too many tries. Wait an hour.");
-    if (!await isAdmin()) return fail(401, "Wrong admin password.");
-    const r = await DB.prepare("SELECT j.id,j.name,j.rowid n,(SELECT t FROM born WHERE born.id=j.id) born,j.updated,j.reports,j.why,length(j.data) len,COUNT(p.id) photos,COALESCE(SUM(p.size),0) bytes FROM j LEFT JOIN p ON p.j=j.id WHERE j.rev>0 GROUP BY j.id ORDER BY j.reports DESC,j.updated DESC LIMIT 1000").all();
-    const f = await DB.prepare("SELECT * FROM f ORDER BY t DESC LIMIT 500").all();
-    return json({ feedback: f.results, journals: r.results, bytes: r.results.reduce((n, x) => n + x.len + x.bytes * 4 / 3, 0) });
+    const no = await keepOut(req, env, await isAdmin()); if (no) return no;
+    const r = await DB.prepare("SELECT j.id,j.name,j.rowid n,(SELECT t FROM born WHERE born.id=j.id) born,(SELECT v FROM notes WHERE notes.id=j.id) note,(SELECT views.n FROM views WHERE views.j=j.id) views,j.updated,j.reports,j.why,length(j.data) len,COUNT(p.id) photos,COALESCE(SUM(p.size),0) bytes FROM j LEFT JOIN p ON p.j=j.id WHERE j.rev>0 GROUP BY j.id ORDER BY j.reports DESC,j.updated DESC LIMIT 1000").all();
+    const f = await DB.prepare("SELECT f.*,(SELECT v FROM notes WHERE notes.id=f.id) mark FROM f ORDER BY t DESC LIMIT 500").all();
+    const g = await DB.prepare("SELECT * FROM gone ORDER BY t DESC LIMIT 100").all();
+    return json({ feedback: f.results, gone: g.results, journals: r.results, bytes: r.results.reduce((n, x) => n + x.len + x.bytes * 4 / 3, 0) });
   }
   if (a !== "j") return fail(404, "Nothing here.");
   if (!id) {
@@ -105,8 +170,10 @@ async function handle(req, env) {
     return json({ rev: j.rev, data: JSON.parse(j.data || "{}"), mine: !!mine });
   }
   if (!sub && m === "DELETE") {
-    if (!mine && !await isAdmin()) return fail(401, "Wrong key.");
-    await DB.batch([DB.prepare("DELETE FROM p WHERE j=?").bind(id), DB.prepare("DELETE FROM j WHERE id=?").bind(id)]);
+    if (!mine) { const no = await keepOut(req, env, await isAdmin()); if (no) return no; }
+    await DB.batch([ // removed names are kept for 30 days, so the admin can tell what happened to a dead link
+      DB.prepare("INSERT OR REPLACE INTO gone SELECT id,name,?,? FROM j WHERE id=? AND rev>0").bind(Date.now(), mine ? "owner" : "admin", id), DB.prepare("DELETE FROM gone WHERE t<?").bind(Date.now() - 30 * 864e5),
+      ...["p WHERE j", "j WHERE id", "views WHERE j", "notes WHERE id", "born WHERE id"].map(x => DB.prepare(`DELETE FROM ${x}=?`).bind(id))]);
     return json({ ok: true });
   }
   if (!mine) return fail(401, "Wrong key.");
