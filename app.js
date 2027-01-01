@@ -158,7 +158,7 @@ function songForm(problem,was){
     const s=songOf(v.link);
     if(!s)return songForm(/on\.soundcloud\.com/i.test(v.link)?"That's a short link. Open it in a browser, then copy the long one from the top:":"That's not a link to one YouTube video or SoundCloud song. Try another:",v.link);
     radioOff();S.song=s.link;redraw()},S.song&&(()=>act("Song removed.",()=>{radioOff();S.song=""})));
-  $("form").querySelector("label").after(make("p",{className:"smallp",textContent:"Some YouTube songs are blocked from playing on other sites and just show up blank. Press play to test yours, and try another upload if it doesn't work. YouTube can also show ads unless you have an adblocker."}));
+  $("form").querySelector("label").after(make("p",{className:"smallp",textContent:"Some YouTube songs are blocked from playing on other sites and just show up blank. Press play to test yours, and try another upload if it doesn't work. YouTube can also show ads unless you have an adblocker. YouTube songs stop when you flip the page, SoundCloud ones keep playing."}));
 }
 function songSpot(){
   const g=songOf(S.song);if(!g)return editing?[make("h2",{textContent:"My song"}),btn("+ add a song",()=>songForm(),"btn addsong")]:[];
