@@ -332,3 +332,4 @@ html{background:#15110d}.home{background-attachment:fixed;background-repeat:no-r
 .tuning{display:grid;place-items:center;color:var(--pen)}.playing.radio .hole{background:#e2d3a6}.addsong{display:block;margin:10px auto 0}
 #air{position:fixed;left:0;top:0;width:234px;height:117px;z-index:3;overflow:hidden;opacity:0;pointer-events:none}#air.seen{opacity:1;pointer-events:auto}#air iframe{display:block;width:332px;height:166px;border:0;transform-origin:0 0}
 #tools #soundBtn.on{background:var(--red);color:#f3ecd4}#radioOff{display:block;margin-top:10px;text-decoration:underline;text-underline-offset:3px}
+.notv{margin:6px 0 0;text-align:center;font-size:16px;line-height:24px;color:#55462c}.notv a{color:var(--red)}

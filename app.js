@@ -158,6 +158,7 @@ function songForm(problem,was){
     const s=songOf(v.link);
     if(!s)return songForm(/on\.soundcloud\.com/i.test(v.link)?"That's a short link. Open it in a browser, then copy the long one from the top:":"That's not a link to one YouTube video or SoundCloud song. Try another:",v.link);
     radioOff();S.song=s.link;redraw()},S.song&&(()=>act("Song removed.",()=>{radioOff();S.song=""})));
+  $("form").querySelector("label").after(make("p",{className:"smallp",textContent:"Some YouTube songs are blocked from playing on other sites and just show up blank. Press play to test yours, and try another upload if it doesn't work. YouTube can also show ads unless you have an adblocker."}));
 }
 function songSpot(){
   const g=songOf(S.song);if(!g)return editing?[make("h2",{textContent:"My song"}),btn("+ add a song",()=>songForm(),"btn addsong")]:[];
@@ -168,7 +169,7 @@ function songSpot(){
   set.reset=()=>{set.classList.remove("playing");hole.replaceChildren(play)};
   set.tune=()=>{set.classList.add("playing");hole.replaceChildren(make("span",{className:"tuning",textContent:"tuning in..."}))};
   if(g.on==="radio"&&radio===g.link)set.tune();else set.reset();
-  return [make("h2",{textContent:"My song"}),set,editing&&btn("change song",()=>songForm(),"link addsong")];
+  return [make("h2",{textContent:"My song"}),set,g.on==="tv"&&make("p",{className:"notv"},"Blank screen? ",make("a",{href:g.link,target:"_blank",rel:"noopener noreferrer",textContent:"Open it on YouTube ↗"})),editing&&btn("change song",()=>songForm(),"link addsong")];
 }
 function mePages(){
   const photo=make("figure",{className:"snap"},S.main?picture(S.main,S.fields[0].v):make("div",{className:"empty",textContent:"no photo yet"}));
