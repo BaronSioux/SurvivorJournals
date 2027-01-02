@@ -18,16 +18,19 @@ This gives your character one place for all of it, and it looks like something t
 
 | Page | What it's for |
 |---|---|
-| **Me** | Photo, name, age, professions, faction, a bit about them and a theme song (YouTube, SoundCloud or Spotify link) |
-| **Loadout** | Guns, ammo type, condition, spare mags, backpack and clothes |
+| **Me** | Photo, name, age, professions, faction, a bit about them, a theme song (YouTube, SoundCloud or Spotify, playlists too), core stats, traits and moral alignment |
+| **Loadout** | Guns with real magazines and speedloaders you can fire and reload, plus backpack and clothes |
 | **Injuries** | Fresh wounds, healing ones and old scars |
 | **Lore** | Their story, on as many pages as you want |
 | **Events** | What happened to them, newest first |
 | **People** | Who they've met, and whether to trust them or shoot on sight |
 | **Bag** | Items by section, Hydrodollars, and a log of what they ate, drank and used |
+| **Map** | Wendover. Drop pins, highlight areas, draw routes and write on it |
 | **Photos** | Up to 40 in the whole journal. Each one gets aged to look like an old print |
 
-You can also pick the leather and write your own words on the cover.
+You can also pick the leather, cover it in stickers, choose your handwriting and ink, and rename any page header.
+
+Want everyone to find your journal? Ask for a spot on the community shelf in the share window. Want to keep it safe? Save a backup file.
 
 ## How it works
 
