@@ -25,6 +25,7 @@ const setup = DB => made ??= DB.batch([
   "CREATE INDEX IF NOT EXISTS logd ON log (d)",
   "CREATE TABLE IF NOT EXISTS views (j TEXT PRIMARY KEY, n INTEGER, t INTEGER)",
   "CREATE TABLE IF NOT EXISTS gone (id TEXT PRIMARY KEY, name TEXT, t INTEGER, who TEXT)",
+  "CREATE TABLE IF NOT EXISTS shelf (j TEXT PRIMARY KEY, ok INTEGER, t INTEGER, seen INTEGER, decided INTEGER, card TEXT, why TEXT)",
   "CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, v TEXT)",
   "CREATE TABLE IF NOT EXISTS f (id TEXT PRIMARY KEY, t INTEGER, who TEXT, think TEXT, want TEXT)",
 ].map(q => DB.prepare(q))).catch(e => { made = null; throw e; });
@@ -91,6 +92,23 @@ async function handle(req, env) {
     await DB.prepare("INSERT INTO site VALUES ('words',?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v,t=excluded.t").bind(JSON.stringify(words), Date.now()).run();
     return json({ words });
   }
+  if (a === "shelf") { // the community shelf: the front page shows each journal's cover as it was when the admin said yes
+    if (m === "GET" && !id) {
+      const r = await DB.prepare("SELECT shelf.j,shelf.card FROM shelf JOIN j ON j.id=shelf.j WHERE shelf.ok=1 AND j.rev>0 ORDER BY shelf.decided DESC LIMIT 200").all();
+      return json({ shelf: r.results.map(x => ({ ...JSON.parse(x.card || "{}"), id: x.j })) });
+    }
+    if (m === "PUT" && id) {
+      const no = await keepOut(req, env, await isAdmin()); if (no) return no;
+      const q = await req.json().catch(() => ({})), ok = q?.ok === 1 ? 1 : 2, r = await DB.prepare("SELECT j.rev,j.data FROM shelf JOIN j ON j.id=shelf.j WHERE shelf.j=?").bind(id).first();
+      if (!r) return fail(404, "They took it back, or the journal is gone.");
+      if (ok === 1 && q.rev !== r.rev) return fail(409, "It changed while you were looking. Read it again first.");
+      const d = JSON.parse(r.data || "{}"), list = Array.isArray(d.stickers) ? d.stickers.slice(0, 10) : [];
+      const card = { label: String(d.label || d.fields?.[0]?.v || "").slice(0, 60), cover: str(d.cover, 20), stickers: list.map(s => ({ k: str(s?.k, 40), x: +s?.x || 0, y: +s?.y || 0, r: +s?.r || 0, s: +s?.s || 0 })) };
+      await DB.prepare("UPDATE shelf SET ok=?,seen=?,decided=?,card=?,why=? WHERE j=?").bind(ok, r.rev, Date.now(), JSON.stringify(card), ok === 2 ? str(q.why, 300) : "", id).run();
+      return json({ ok: true });
+    }
+    return fail(405, "Not allowed.");
+  }
   if (a === "ping" && m === "POST") { // a visitor is here. The code is random and changes every day: no names, addresses or places are kept
     const raw = await req.text(); let q; try { q = JSON.parse(raw.slice(0, 300)) || {}; } catch { q = {}; }
     const v = /^[a-z0-9]{12,24}$/.test(q.v || "") ? String(q.v) : "", jid = /^[a-z0-9]{6,20}$/.test(q.j || "") ? String(q.j) : "", wr = q.w ? 1 : 0, d = today(), now = Date.now();
@@ -115,7 +133,7 @@ async function handle(req, env) {
     const d = today(), r = await DB.prepare("SELECT seen.j,seen.w,j.name FROM seen LEFT JOIN j ON j.id=seen.j WHERE seen.d>=? AND seen.t>?").bind(d - 1, Date.now() - 200000).all();
     const on = {}; for (const x of r.results) if (x.j && x.name !== null) (on[x.j] ??= { id: x.j, name: x.name, reading: 0, writing: 0 })[x.w ? "writing" : "reading"]++;
     const days = await DB.prepare("SELECT * FROM days ORDER BY d DESC LIMIT 60").all();
-    return json({ now: r.results.length, writing: r.results.filter(x => x.w).length, reading: r.results.filter(x => x.j && !x.w).length, on: Object.values(on), today: d, days: days.results });
+    return json({ waiting: (await DB.prepare("SELECT COUNT(*) n FROM shelf WHERE ok=0").first()).n, now: r.results.length, writing: r.results.filter(x => x.w).length, reading: r.results.filter(x => x.j && !x.w).length, on: Object.values(on), today: d, days: days.results });
   }
   if (a === "log" && id && m === "GET") { // what happened on one day, without saying who
     const no = await keepOut(req, env, await isAdmin()); if (no) return no;
@@ -153,7 +171,9 @@ async function handle(req, env) {
     const r = await DB.prepare("SELECT j.id,j.name,j.rowid n,(SELECT t FROM born WHERE born.id=j.id) born,(SELECT v FROM notes WHERE notes.id=j.id) note,(SELECT views.n FROM views WHERE views.j=j.id) views,j.updated,j.reports,j.why,length(j.data) len,COUNT(p.id) photos,COALESCE(SUM(p.size),0) bytes FROM j LEFT JOIN p ON p.j=j.id WHERE j.rev>0 GROUP BY j.id ORDER BY j.reports DESC,j.updated DESC LIMIT 1000").all();
     const f = await DB.prepare("SELECT f.*,(SELECT v FROM notes WHERE notes.id=f.id) mark FROM f ORDER BY t DESC LIMIT 500").all();
     const g = await DB.prepare("SELECT * FROM gone ORDER BY t DESC LIMIT 100").all();
-    return json({ feedback: f.results, gone: g.results, journals: r.results, bytes: r.results.reduce((n, x) => n + x.len + x.bytes * 4 / 3, 0) });
+    const s = await DB.prepare("SELECT shelf.j,shelf.ok,shelf.t,shelf.seen,shelf.why,j.name,j.rev,j.updated,json_extract(j.data,'$.cover') cover,json_extract(j.data,'$.stickers') stickers FROM shelf JOIN j ON j.id=shelf.j WHERE j.rev>0 ORDER BY shelf.t LIMIT 500").all();
+    const parsed = t => { try { return JSON.parse(t) || []; } catch { return []; } };
+    return json({ shelf: s.results.map(x => ({ ...x, stickers: parsed(x.stickers) })), feedback: f.results, gone: g.results, journals: r.results, bytes: r.results.reduce((n, x) => n + x.len + x.bytes * 4 / 3, 0) });
   }
   if (a !== "j") return fail(404, "Nothing here.");
   if (!id) {
@@ -175,17 +195,26 @@ async function handle(req, env) {
   }
   if (!sub && m === "GET") {
     if (!j.rev && !mine) return fail(404, "That journal isn't finished uploading.");
-    if (url.searchParams.get("rev") === String(j.rev)) return json({ same: true, rev: j.rev, mine: !!mine });
-    return json({ rev: j.rev, data: JSON.parse(j.data || "{}"), mine: !!mine });
+    const own = mine ? { shelf: await DB.prepare("SELECT ok,decided,why FROM shelf WHERE j=?").bind(id).first() } : {}; // only the owner is told about their request
+    if (url.searchParams.get("rev") === String(j.rev)) return json({ same: true, rev: j.rev, mine: !!mine, ...own });
+    return json({ rev: j.rev, data: JSON.parse(j.data || "{}"), mine: !!mine, ...own });
   }
   if (!sub && m === "DELETE") {
     if (!mine) { const no = await keepOut(req, env, await isAdmin()); if (no) return no; }
     await DB.batch([ // removed names are kept for 30 days, so the admin can tell what happened to a dead link
       DB.prepare("INSERT OR REPLACE INTO gone SELECT id,name,?,? FROM j WHERE id=? AND rev>0").bind(Date.now(), mine ? "owner" : "admin", id), DB.prepare("DELETE FROM gone WHERE t<?").bind(Date.now() - 30 * 864e5),
-      ...["p WHERE j", "j WHERE id", "views WHERE j", "notes WHERE id", "born WHERE id"].map(x => DB.prepare(`DELETE FROM ${x}=?`).bind(id))]);
+      ...["p WHERE j", "j WHERE id", "views WHERE j", "notes WHERE id", "born WHERE id", "shelf WHERE j"].map(x => DB.prepare(`DELETE FROM ${x}=?`).bind(id))]);
     return json({ ok: true });
   }
   if (!mine) return fail(401, "Wrong key.");
+  if (sub === "shelf" && m === "PUT") {
+    const q = await req.json().catch(() => ({}));
+    if (!q?.on) { await DB.prepare("DELETE FROM shelf WHERE j=?").bind(id).run(); return json({ ok: true }); }
+    if (!j.rev) return fail(400, "Share it first.");
+    if (await tooMany(req, env, "shelf", 15)) return fail(429, "That's enough asking for now. Try again in an hour.");
+    await DB.prepare("INSERT INTO shelf (j,ok,t,seen,why) VALUES (?,0,?,0,'') ON CONFLICT(j) DO UPDATE SET ok=0,t=excluded.t,why='' WHERE ok=2").bind(id, Date.now()).run();
+    return json({ ok: true });
+  }
   if (sub === "photos" && m === "POST") {
     if (+req.headers.get("content-length") > MAX_PHOTO) return fail(413, "That photo is too big.");
     const b = new Uint8Array(await req.arrayBuffer()), type = imageType(b);

@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Survivor Journals</title>
 <meta name="description" content="Make a worn-out journal for your After the Flash survivor and share it with a link.">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body class="closed home">
 <section id="home">
@@ -16,6 +16,7 @@
   <div id="shelf"></div>
   <div id="homeacts"></div>
   <p class="fine" id="homenote"></p>
+  <section id="commons" hidden></section>
   <section id="example">
     <h2>See a finished one</h2>
     <a href="https://baronsioux.github.io/JournalofCassian/" target="_blank" rel="noopener">
@@ -31,22 +32,24 @@
   <div id="book">
     <div class="board bl"></div><div class="board br"></div>
     <div id="leaves"></div>
-    <button id="cover" aria-label="Open the journal">
+    <div id="cover" role="button" tabindex="0" aria-label="Open the journal">
       <span class="stitch"></span>
       <span class="label"><b id="coverName"></b><small id="coverSub"></small></span>
+      <span id="stuck" class="stuck" aria-hidden="true"></span>
       <span class="strap"><i></i></span>
       <span class="hint">tap to open</span>
-    </button>
+    </div>
   </div>
 </main>
 <footer id="bar">
   <div id="turn"><button id="prev" aria-label="Previous page">‹<span> back</span></button><span id="where"></span><button id="next" aria-label="Next page"><span>next </span>›</button></div>
-  <div id="tools"><button id="soundBtn" aria-expanded="false" aria-controls="soundbox" aria-label="Sound settings">♪</button><button id="coverBtn">cover</button><button id="pencil"></button><button id="share">share</button><button id="report">report</button></div>
+  <div id="tools"><button id="soundBtn" aria-expanded="false" aria-controls="soundbox" aria-label="Sound settings">♪</button><button id="penBtn" aria-label="Handwriting and ink" title="Handwriting and ink">Aa</button><button id="stickBtn">stickers</button><button id="coverBtn">cover</button><button id="pencil"></button><button id="share">share</button><button id="report">report</button></div>
 </footer>
 <span id="save" role="status"></span>
 <aside id="soundbox" hidden><div class="row"><button id="sfxBtn"></button><input id="sfxVol" type="range" min="0" max="1" step="0.05" aria-label="Sound volume"></div><button id="radioOff" hidden>turn the radio off</button></aside>
 <div id="mini" hidden><div class="set tv"><div class="frame"></div><div class="hole"></div></div><button id="miniOff" aria-label="Turn the TV off">×</button></div>
 <div id="air" inert></div>
+<aside id="tray" hidden aria-label="Stickers"></aside>
 <button id="devnote" hidden>Dev notes</button>
 <small id="credit">Made by BaronSioux</small>
 <button id="homeBtn" aria-label="Go to the front page" title="Front page"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3.8 16.4Q10 10.6 16.2 4.8Q22 10.2 28.4 16M7.2 14Q6.8 20.6 7.4 27.2Q16 26.6 24.9 27.1Q25.3 20.4 24.7 13.4M13 26.8Q12.8 22.6 13.2 18.8Q16 18.4 19 18.7Q19.2 22.8 18.9 26.6"/></svg><span>home</span></button>
@@ -55,6 +58,6 @@
 <dialog id="form"></dialog>
 <dialog id="zoom"><img alt=""></dialog>
 <script src="config.js?v=2"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
