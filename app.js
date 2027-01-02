@@ -899,8 +899,11 @@ const SHELF=["You asked to be on the community shelf. BaronSioux reads it first.
 async function shelfSpot(b,box){ // inside the share window
   let s=null;const draw=()=>{const ok=s?.ok;box.replaceChildren(make("label",{textContent:"Community shelf"}),para(s?SHELF[ok]+(ok===2&&s.why?` Reason: ${s.why}`:""):"Want everyone to find it on the front page? Ask, and BaronSioux reads it first.","smallp"),
     btn(!s?"ask to be on it":ok===2?"ask again":ok?"take mine off":"never mind",async()=>{try{const on=!s||ok===2;await api(`/j/${b.id}/shelf`,{method:"PUT",key:b.key,json:{on}});s=on?{ok:0}:null;draw();getCommons()}catch(x){say(x.message)}},"btn"))};
-  draw();try{const d=await api(`/j/${b.id}?rev=${b.rev}`,{key:b.key});s=d.shelf||null;draw()}catch{}
+  draw();try{const d=await api(`/j/${b.id}?rev=${b.rev}`,{key:b.key});s=d.shelf||null;draw();const n=d.reads;if(book===b)showReads(n);box.before(make("p",{className:"smallp",textContent:n?`Your journal was ${readBy(n)}. Only you can see this.`:"Nobody else has read it yet."}))}catch{}
 }
+const readBy=n=>`read by ${n} ${n===1?"person":"people"}`;
+function showReads(n){$("reads").textContent=n?readBy(n):"";body.classList.toggle("hasreads",!!n)}
+setInterval(async()=>{const b=book;if(!b?.id||document.hidden)return;try{const d=await api(`/j/${b.id}?rev=${b.rev}`,{key:b.key});if(book===b)showReads(d.reads)}catch{}},120000);
 function shelfNews(b,s){ // tells the owner once, the next time they open it
   const now=s&&s.ok?s.ok+":"+s.decided:"";if(now&&b.shelfSeen!==now){b.shelfSeen=now;persist();say(s.ok===1?SHELF[1]:SHELF[2]+(s.why?` Reason: ${s.why}`:""))}
 }
@@ -908,14 +911,14 @@ function shelfNews(b,s){ // tells the owner once, the next time they open it
 /* ---- moving between the shelf, a journal of yours, and someone else's ---- */
 function setEditing(on){if(sticking)setSticking(false);editing=on;body.classList.toggle("editing",on);$("pencil").textContent=on?"✓ done":"✎ edit";redraw();cover()}
 function openBook(d,mineToo){
-  setSticking(false);  onAdmin=false;clearTimeout(adminTimer);finish?.();airOff();at=0;L=R=null;spreads=[];body.classList.remove("home");body.classList.add("closed");coverEl.classList.remove("undone");$("book").append(coverEl);$("form").open&&$("form").close();$("soundbox").hidden=true;
+  showReads(0);  setSticking(false);  onAdmin=false;clearTimeout(adminTimer);finish?.();airOff();at=0;L=R=null;spreads=[];body.classList.remove("home");body.classList.add("closed");coverEl.classList.remove("undone");$("book").append(coverEl);$("form").open&&$("form").close();$("soundbox").hidden=true;
   S=tidy(d);$("pencil").hidden=!mineToo;$("report").hidden=mineToo||!viewing;$("share").textContent=mineToo?"share":"copy link";$("save").hidden=!mineToo;setEditing(mineToo);scrollTo(0,0);
 }
 async function openMine(b){
   viewing=null;book=b;stuck=false;dirty=!!b.dirty;for(const p in files)delete files[p];for(const [p,blob] of Object.entries(b.photos||{}))if(p.startsWith("p/")){homeBlobs[p]=blob;files[p]={url:URL.createObjectURL(blob)}}else files[p]={url:URL.createObjectURL(blob),blob};
   openBook(b.S,true);mark(b.id?"":"saved on this device ✓");
   if(!b.id)return;
-  try{const d=await api(`/j/${b.id}?rev=${b.rev}`,{key:b.key});if(book!==b)return;shelfNews(b,d.shelf);
+  try{const d=await api(`/j/${b.id}?rev=${b.rev}`,{key:b.key});if(book!==b)return;shelfNews(b,d.shelf);showReads(d.reads);
     if(d.same){if(dirty)push();else mark("saved ✓")}
     else if(!dirty){b.rev=d.rev;S=tidy(d.data);redraw();cover();await persist();mark("saved ✓")}
     else push(); // both changed: the server answers 409 and the person picks
@@ -966,8 +969,9 @@ let lastPing="";
 function ping(){
   if(!API||document.hidden||onAdmin||kept("is-admin"))return;
   const d=dayNow();let [day,v,...opened]=(kept("visit")||"").split(",");if(+day!==d||!v){v=Array.from(crypto.getRandomValues(new Uint8Array(18)),x=>(x%36).toString(36)).join("");opened=[]}
-  const j=viewing?.id||book?.id||"",o=!!viewing&&!opened.includes(j);if(o)opened.push(j);keep("visit",[d,v,...opened.slice(-200)].join(","));
-  const w=book&&editing?1:0;lastPing=j+w;fetch(API+"/ping",{method:"POST",body:JSON.stringify({v,j,w,o:o?1:0})}).catch(()=>{});
+  const j=viewing?.id||book?.id||"",o=!!viewing&&!opened.includes(j);const read=(kept("read")??opened.join(",")).split(",").filter(Boolean),r=!!viewing&&!read.includes(j);if(r)read.push(j);keep("read",read.slice(-2000).join(",")); // which journals this browser has read stays here; the server only hears "a new reader"
+  if(o)opened.push(j);keep("visit",[d,v,...opened.slice(-200)].join(","));
+  const w=book&&editing?1:0;lastPing=j+w;fetch(API+"/ping",{method:"POST",body:JSON.stringify({v,j,w,o:o?1:0,r:r?1:0})}).catch(()=>{});
 }
 setInterval(ping,90000);setInterval(()=>{if((viewing?.id||book?.id||"")+(book&&editing?1:0)!==lastPing)ping()},4000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)ping()});
@@ -1015,9 +1019,9 @@ async function admin(){
     journals(){
       const list=make("div"),draw=()=>{
         const by={updated:j=>j.updated,added:j=>j.n,views:j=>j.views||0,photos:j=>j.photos,reports:j=>j.reports,name:0}[sort],q=find.toLowerCase(),rows=d.journals.filter(j=>!q||((j.name||"")+" "+(j.note||"")).toLowerCase().includes(q)).sort((a,b)=>by?by(b)-by(a):(a.name||"").localeCompare(b.name||""));
-        list.replaceChildren(rows.length?table(["Journal","Last change","Photos","Opened","Reports",""],rows.map(j=>make("tr",{className:j.reports?"bad":""},make("td",{className:isNew(j)?"new":""},link(j),j.note&&make("i",{textContent:j.note})),td(when(j.updated)),td(j.photos),td(j.views||0),td(j.reports?`${j.reports}: ${j.why||"no reason given"}`:"",!!j.reports&&make("br"),!!j.reports&&btn("it's fine, clear",async()=>{if(await put("/mark/"+j.id,{method:"PUT",json:{clear:1}}))load()},"link")),
+        list.replaceChildren(rows.length?table(["Journal","Last change","Photos","Read by","Reports",""],rows.map(j=>make("tr",{className:j.reports?"bad":""},make("td",{className:isNew(j)?"new":""},link(j),j.note&&make("i",{textContent:j.note})),td(when(j.updated)),td(j.photos),td(j.views||0),td(j.reports?`${j.reports}: ${j.why||"no reason given"}`:"",!!j.reports&&make("br"),!!j.reports&&btn("it's fine, clear",async()=>{if(await put("/mark/"+j.id,{method:"PUT",json:{clear:1}}))load()},"link")),
           td(btn(j.note?"edit note":"add note",()=>ask("Your note about "+(j.name||"this journal"),[["v","Only you can see this",j.note||"","text",true]],async v=>{if(await put("/mark/"+j.id,{method:"PUT",json:v}))load()}),"link")," ",bin("/j/"+j.id))))):para("No journals match."))};
-      const box=make("input",{type:"search",placeholder:"find a name or a note",value:find,ariaLabel:"Find a journal",oninput:()=>{find=box.value;draw()}}),pick=make("select",{ariaLabel:"Sort by",onchange:()=>{sort=pick.value;draw()}},...[["updated","last changed"],["added","newest"],["views","most opened"],["photos","most photos"],["reports","reported first"],["name","A to Z"]].map(([value,textContent])=>make("option",{value,textContent})));pick.value=sort;draw();
+      const box=make("input",{type:"search",placeholder:"find a name or a note",value:find,ariaLabel:"Find a journal",oninput:()=>{find=box.value;draw()}}),pick=make("select",{ariaLabel:"Sort by",onchange:()=>{sort=pick.value;draw()}},...[["updated","last changed"],["added","newest"],["views","most read"],["photos","most photos"],["reports","reported first"],["name","A to Z"]].map(([value,textContent])=>make("option",{value,textContent})));pick.value=sort;draw();
       return [sec(h2(`Journals (${d.journals.length})`),make("div",{className:"bar"},box,pick),list)];
     },
     feedback(){

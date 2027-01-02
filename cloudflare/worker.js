@@ -123,8 +123,10 @@ async function handle(req, env) {
       if (now - old.t > 15 * 6e4) log("back", "");
       if (wr && !old.wrote) log("wrote", jid), go.push(DB.prepare("UPDATE days SET writers=writers+1 WHERE d=?").bind(d));
     }
-    if (q.o && jid && await DB.prepare("SELECT 1 x FROM j WHERE id=? AND rev>0").bind(jid).first() && !await tooMany(req, env, "open", 120))
-      log("opened", jid), go.push(DB.prepare("INSERT INTO views VALUES (?,1,?) ON CONFLICT(j) DO UPDATE SET n=n+1,t=excluded.t").bind(jid, now), DB.prepare("INSERT INTO days VALUES (?,0,0,1) ON CONFLICT(d) DO UPDATE SET opens=opens+1").bind(d));
+    if ((q.o || q.r) && jid && await DB.prepare("SELECT 1 x FROM j WHERE id=? AND rev>0").bind(jid).first() && !await tooMany(req, env, "open", 120)) {
+      if (q.o) log("opened", jid), go.push(DB.prepare("INSERT INTO days VALUES (?,0,0,1) ON CONFLICT(d) DO UPDATE SET opens=opens+1").bind(d));
+      if (q.r) go.push(DB.prepare("INSERT INTO views VALUES (?,1,?) ON CONFLICT(j) DO UPDATE SET n=n+1,t=excluded.t").bind(jid, now)); // r: this browser never read it before, so everyone counts once
+    }
     if (go.length) await DB.batch(go);
     return json({ ok: true });
   }
@@ -195,7 +197,7 @@ async function handle(req, env) {
   }
   if (!sub && m === "GET") {
     if (!j.rev && !mine) return fail(404, "That journal isn't finished uploading.");
-    const own = mine ? { shelf: await DB.prepare("SELECT ok,decided,why FROM shelf WHERE j=?").bind(id).first() } : {}; // only the owner is told about their request
+    const own = mine ? { shelf: await DB.prepare("SELECT ok,decided,why FROM shelf WHERE j=?").bind(id).first(), reads: (await DB.prepare("SELECT n FROM views WHERE j=?").bind(id).first())?.n || 0 } : {}; // only the owner is told about their request and how many people read it
     if (url.searchParams.get("rev") === String(j.rev)) return json({ same: true, rev: j.rev, mine: !!mine, ...own });
     return json({ rev: j.rev, data: JSON.parse(j.data || "{}"), mine: !!mine, ...own });
   }

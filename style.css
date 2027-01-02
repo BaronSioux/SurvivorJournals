@@ -434,3 +434,6 @@ html{background:#15110d}.home{background-attachment:fixed;background-repeat:no-r
 @media(max-width:1380px){#bookNews{left:64px}}
 @media(max-width:1900px){body:not(.closed) #bookNews{padding-inline:8px}body:not(.closed) #bookNews b{display:none}body:not(.closed) #bookNews i{display:inline}}
 @media(max-width:1280px){body:not(.closed) #bookNews{display:none}}
+/* how many people read it, for the owner only */
+#reads{position:fixed;right:16px;bottom:7px;z-index:2;color:#cbb98c;font-size:13px;line-height:15px;opacity:.85;pointer-events:none}.hasreads #save{bottom:22px;line-height:19px;text-align:right}.home #reads{display:none}
+@media(max-width:1020px){#reads{display:none}.hasreads #save{bottom:54px}}
