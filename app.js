@@ -1047,7 +1047,7 @@ async function admin(){
       return [sec(h2("Right now"),make("div",{className:"bigs"},big(now?.now??"...","on the site"),big(now?.reading??"...","reading a journal"),big(now?.writing??"...","writing in theirs")),
           now?.on.length?make("ul",{className:"notes"},...now.on.map(j=>make("li",{},link(j),": "+[j.reading&&j.reading+" reading",j.writing&&"owner is writing"].filter(Boolean).join(", ")))):para("No shared journal is open right now."),
           make("label",{className:"tick"},bell,"tell me when someone comes on (keep this page open)")),
-        sec(h2("Today"),make("div",{className:"bigs"},big(t.people,"people visited"),big(t.writers,"opened their own journal"),big(t.opens,"journals opened"))),
+        sec(h2("Today"),make("div",{className:"bigs"},big(t.people,"people visited"),big(t.writers,"opened their own journal"),big(t.opens,"journals opened"),now?.visits!==undefined&&big(now.visits.toLocaleString("en"),"visits in total"))),
         sec(h2("Newly added"+(news?` (${news} new)`:"")),...(late.length?late.slice(0,Math.max(5,Math.min(news,30))).map(j=>make("div",{className:"fb added"+(isNew(j)?" new":"")},make("b",{},link(j)),make("time",{textContent:j.born?when(j.born):"shared before dates were saved"}))):[para("Nothing yet.")])),
         !!now&&sec(h2("Daily log"),...(now.days.length?now.days.map(dayRow):[para("No visits yet.")])),
         make("p",{className:"fine",textContent:"Each browser counts once a day. Yours isn't counted. People who leave drop off after about 3 minutes."})];
@@ -1127,4 +1127,7 @@ async function admin(){
 route().then(ping,ping);
 getCommons();
 getMail();setInterval(()=>{if(!document.hidden&&!mail.length)getMail()},300000);
-if(API)api("/site").then(d=>{if(d.words){words=d.words;keep("words",JSON.stringify(words));showWords()}}).catch(()=>{});
+const count=(n,one)=>n.toLocaleString("en")+" "+one+(n===1?"":"s");
+function showTotals(d){if(!d.visits)return;$("totals").textContent=`${count(d.visits,"visit")}, ${count(d.journals,"journal")} shared`;$("totals").hidden=false}
+setInterval(()=>{if(API&&!document.hidden&&!onAdmin&&body.classList.contains("home"))api("/site").then(showTotals).catch(()=>{})},60000);
+if(API)api("/site").then(d=>{showTotals(d);if(d.words){words=d.words;keep("words",JSON.stringify(words));showWords()}}).catch(()=>{});

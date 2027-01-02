@@ -77,6 +77,7 @@ async function rude(DB, ...texts) {
   const r = await DB.prepare("SELECT v FROM site WHERE k='blocked'").first(), rules = r ? wordList(JSON.parse(r.v)).map(wordRule).filter(Boolean) : [];
   return texts.some(t => { const s = plain(t); return rules.some(x => x.test(s)); });
 }
+const totals = DB => DB.prepare("SELECT (SELECT COALESCE(SUM(people),0) FROM days) visits,(SELECT COUNT(*) FROM j WHERE rev>0) journals").first(); // one visit per person per day
 const RUDE = "That can't be sent. No cussing, slurs, threats or harassment. Say it nicely and try again.";
 function imageType(b) {
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
@@ -106,7 +107,7 @@ async function handle(req, env) {
       { headers: { "content-type": "text/html; charset=utf-8", "cache-control": r ? "public, max-age=300" : "no-store", "content-security-policy": "default-src 'none'", "x-content-type-options": "nosniff" } });
   }
   if (a === "site") {
-    if (m === "GET") { const r = await DB.prepare("SELECT v FROM site WHERE k='words'").first(); return json({ words: r ? JSON.parse(r.v) : null }); }
+    if (m === "GET") { const r = await DB.prepare("SELECT v FROM site WHERE k='words'").first(); return json({ words: r ? JSON.parse(r.v) : null, ...await totals(DB) }); }
     if (m !== "PUT") return fail(405, "Not allowed.");
     const no = await keepOut(req, env, await isAdmin()); if (no) return no;
     const raw = await req.text(); if (raw.length > 120000) return fail(413, "That's too much writing for the front page.");
@@ -168,7 +169,7 @@ async function handle(req, env) {
     const d = today(), r = await DB.prepare("SELECT seen.j,seen.w,j.name FROM seen LEFT JOIN j ON j.id=seen.j WHERE seen.d>=? AND seen.t>?").bind(d - 1, Date.now() - 200000).all();
     const on = {}; for (const x of r.results) if (x.j && x.name !== null) (on[x.j] ??= { id: x.j, name: x.name, reading: 0, writing: 0 })[x.w ? "writing" : "reading"]++;
     const days = await DB.prepare("SELECT * FROM days ORDER BY d DESC LIMIT 60").all();
-    return json({ waiting: (await DB.prepare("SELECT COUNT(*) n FROM shelf WHERE ok=0").first()).n, now: r.results.length, writing: r.results.filter(x => x.w).length, reading: r.results.filter(x => x.j && !x.w).length, on: Object.values(on), today: d, days: days.results });
+    return json({ ...await totals(DB), waiting: (await DB.prepare("SELECT COUNT(*) n FROM shelf WHERE ok=0").first()).n, now: r.results.length, writing: r.results.filter(x => x.w).length, reading: r.results.filter(x => x.j && !x.w).length, on: Object.values(on), today: d, days: days.results });
   }
   if (a === "log" && id && m === "GET") { // what happened on one day, without saying who
     const no = await keepOut(req, env, await isAdmin()); if (no) return no;
