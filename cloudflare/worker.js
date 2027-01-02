@@ -26,6 +26,7 @@ const setup = DB => made ??= DB.batch([
   "CREATE TABLE IF NOT EXISTS views (j TEXT PRIMARY KEY, n INTEGER, t INTEGER)",
   "CREATE TABLE IF NOT EXISTS gone (id TEXT PRIMARY KEY, name TEXT, t INTEGER, who TEXT)",
   "CREATE TABLE IF NOT EXISTS shelf (j TEXT PRIMARY KEY, ok INTEGER, t INTEGER, seen INTEGER, decided INTEGER, card TEXT, why TEXT)",
+  "CREATE TABLE IF NOT EXISTS reply (id TEXT PRIMARY KEY, k TEXT, v TEXT, t INTEGER, seen INTEGER)",
   "CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, v TEXT)",
   "CREATE TABLE IF NOT EXISTS f (id TEXT PRIMARY KEY, t INTEGER, who TEXT, think TEXT, want TEXT)",
 ].map(q => DB.prepare(q))).catch(e => { made = null; throw e; });
@@ -190,20 +191,42 @@ async function handle(req, env) {
       if (await rude(DB, who, think, want)) return fail(422, RUDE); // nothing is kept
       if (await tooMany(req, env, "feedback", 5)) return fail(429, "That's enough feedback for now. Try again in an hour.");
       if ((await DB.prepare("SELECT COUNT(*) n FROM f").first()).n >= 2000) return fail(507, "The feedback box is full right now.");
-      await DB.prepare("INSERT INTO f VALUES (?,?,?,?,?)").bind(rand(12), Date.now(), who, think, want).run();
-      return json({ ok: true });
+      const fid = rand(12), ticket = rand(24); // the sender's browser keeps the ticket, so a reply can find its way back without knowing who they are
+      await DB.batch([DB.prepare("INSERT INTO f VALUES (?,?,?,?,?)").bind(fid, Date.now(), who, think, want), DB.prepare("INSERT INTO reply VALUES (?,?,NULL,NULL,NULL)").bind(fid, await hash(ticket))]);
+      return json({ ok: true, ticket: fid + "." + ticket });
     }
     if (m === "DELETE" && id) {
       const no = await keepOut(req, env, await isAdmin()); if (no) return no;
-      await DB.batch([DB.prepare("DELETE FROM f WHERE id=?").bind(id), DB.prepare("DELETE FROM notes WHERE id=?").bind(id)]);
+      await DB.batch([DB.prepare("DELETE FROM f WHERE id=?").bind(id), DB.prepare("DELETE FROM notes WHERE id=?").bind(id), DB.prepare("DELETE FROM reply WHERE id=?").bind(id)]);
       return json({ ok: true });
+    }
+    return fail(405, "Not allowed.");
+  }
+  if (a === "reply") {
+    if (m === "PUT" && id) { // the admin answers a piece of feedback, or takes the answer back with an empty one
+      const no = await keepOut(req, env, await isAdmin()); if (no) return no;
+      const v = str((await req.json().catch(() => ({})))?.v, 1500), r = await DB.prepare("UPDATE reply SET v=?,t=?,seen=NULL WHERE id=? RETURNING id").bind(v || null, v ? Date.now() : null, id).first();
+      return r ? json({ ok: true }) : fail(404, "This one can't be replied to.");
+    }
+    if (m === "POST" && !id) { // a visitor's browser asks whether any of its tickets got an answer; "seen" says it was opened
+      const q = await req.json().catch(() => ({})), out = [], alive = [];
+      for (const x of (Array.isArray(q?.tickets) ? q.tickets : []).slice(0, 10)) {
+        const [fid, ticket] = String(x).slice(0, 60).split("."); if (!fid || !ticket) continue;
+        const r = await DB.prepare("SELECT reply.v,reply.t,reply.seen,f.think,f.want FROM reply JOIN f ON f.id=reply.id WHERE reply.id=? AND reply.k=?").bind(fid, await hash(ticket)).first();
+        if (!r) continue;
+        alive.push(x);
+        if (!r.v) continue;
+        if (q.seen && !r.seen) await DB.prepare("UPDATE reply SET seen=? WHERE id=?").bind(Date.now(), fid).run();
+        out.push({ id: fid, v: r.v, t: r.t, seen: !!r.seen, think: r.think, want: r.want });
+      }
+      return json({ replies: out, alive });
     }
     return fail(405, "Not allowed.");
   }
   if (a === "admin" && m === "GET") {
     const no = await keepOut(req, env, await isAdmin()); if (no) return no;
     const r = await DB.prepare("SELECT j.id,j.name,j.rowid n,(SELECT t FROM born WHERE born.id=j.id) born,(SELECT v FROM notes WHERE notes.id=j.id) note,(SELECT views.n FROM views WHERE views.j=j.id) views,j.updated,j.reports,j.why,length(j.data) len,COUNT(p.id) photos,COALESCE(SUM(p.size),0) bytes FROM j LEFT JOIN p ON p.j=j.id WHERE j.rev>0 GROUP BY j.id ORDER BY j.reports DESC,j.updated DESC LIMIT 1000").all();
-    const f = await DB.prepare("SELECT f.*,(SELECT v FROM notes WHERE notes.id=f.id) mark FROM f ORDER BY t DESC LIMIT 500").all();
+    const f = await DB.prepare("SELECT f.*,(SELECT v FROM notes WHERE notes.id=f.id) mark,reply.id IS NOT NULL can,reply.v reply,reply.t replied,reply.seen FROM f LEFT JOIN reply ON reply.id=f.id ORDER BY f.t DESC LIMIT 500").all();
     const g = await DB.prepare("SELECT * FROM gone ORDER BY t DESC LIMIT 100").all();
     const s = await DB.prepare("SELECT shelf.j,shelf.ok,shelf.t,shelf.seen,shelf.why,j.name,j.rev,j.updated,json_extract(j.data,'$.cover') cover,json_extract(j.data,'$.stickers') stickers FROM shelf JOIN j ON j.id=shelf.j WHERE j.rev>0 ORDER BY shelf.t LIMIT 500").all();
     const parsed = t => { try { return JSON.parse(t) || []; } catch { return []; } };

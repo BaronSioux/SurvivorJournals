@@ -645,16 +645,27 @@ $("sfxBtn").onclick=()=>{quiet=!quiet;keep("journal-quiet",quiet?"1":null);quiet
 $("radioOff").onclick=airOff;
 
 /* ---- feedback: goes to the admin page, nobody else can see it ---- */
-let draft={};
+let draft={},mail=[];
+// replies come back to the browser the feedback was sent from: it keeps a ticket for each one, and nothing says who sent it
+const tickets=()=>(kept("tickets")||"").split(",").filter(Boolean);
+async function getMail(seen){
+  const t=tickets();if(!API||!t.length)return;
+  try{const d=await api("/reply",{method:"POST",json:{tickets:t,seen}});keep("tickets",d.alive.join(",")||null);if(!seen)mail=d.replies.filter(r=>!r.seen)}catch{}
+  $("mail").hidden=!mail.length;$("mail").textContent=mail.length>1?`BaronSioux replied to you (${mail.length})`:"BaronSioux replied to you";
+}
+$("mail").onclick=()=>{
+  popup("BaronSioux replied",...mail.map(r=>make("div",{className:"letter"},make("blockquote",{textContent:[r.think,r.want].filter(Boolean).join("\n")}),para(r.v))),make("div",{className:"acts"},closeBtn()));
+  mail=[];getMail(true);
+};
 $("say").onclick=()=>{
   const area=(k,label,max)=>{const e=make("textarea",{value:draft[k]||"",maxLength:max,oninput:()=>draft[k]=e.value});return make("label",{},label,e)};
   const who=make("input",{value:draft.who||"",maxLength:60,placeholder:"optional",oninput:()=>draft.who=who.value});
   const send=btn("send",async()=>{
     if(!draft.think?.trim()&&!draft.want?.trim()){oops.textContent="Write something first.";oops.hidden=false;$("form").querySelector("textarea").focus();return}
     send.disabled=true;send.textContent="sending...";
-    try{await api("/feedback",{method:"POST",json:draft});draft={};if($("form").contains(send))$("form").close();say("Sent. Thanks for the feedback!")}catch(x){send.disabled=false;send.textContent="send";oops.textContent=x.message;oops.hidden=false}});
+    try{const r=await api("/feedback",{method:"POST",json:draft});if(r.ticket)keep("tickets",[...tickets(),r.ticket].slice(-10).join(","));draft={};if($("form").contains(send))$("form").close();say("Sent. Thanks for the feedback!")}catch(x){send.disabled=false;send.textContent="send";oops.textContent=x.message;oops.hidden=false}});
   const oops=para("","warn smallp");oops.hidden=true;
-  popup("Feedback",area("think","What do you think of the site?",1500),area("want","What should I add?",1500),make("label",{},"Your name or Discord",who),para("No cussing, slurs, threats or harassment. This is a free, non-profit site made for fun, so be nice. Messages that break this rule won't send.","smallp"),para("Only BaronSioux can read this.","smallp"),oops,make("div",{className:"acts"},send,btn("cancel",()=>$("form").close())));
+  popup("Feedback",area("think","What do you think of the site?",1500),area("want","What should I add?",1500),make("label",{},"Your name or Discord",who),para("No cussing, slurs, threats or harassment. This is a free, non-profit site made for fun, so be nice. Messages that break this rule won't send.","smallp"),para("Only BaronSioux can read this. If he replies, you'll see it here next time you open the site on this browser.","smallp"),oops,make("div",{className:"acts"},send,btn("cancel",()=>$("form").close())));
 };
 
 
@@ -1033,7 +1044,8 @@ async function admin(){
       const rank={"":0,planned:1,done:2,nope:2},all=[...d.feedback].sort((a,b)=>rank[a.mark||""]-rank[b.mark||""]||b.t-a.t),fresh=all.filter(f=>f.t>seen).length;
       const note=f=>{const pick=make("select",{ariaLabel:"Mark as",onchange:async()=>{if(await put("/mark/"+f.id,{method:"PUT",json:{v:pick.value}}))load()}},...[["","not sorted yet"],["planned","planned"],["done","done"],["nope","not doing it"]].map(([value,textContent])=>make("option",{value,textContent})));pick.value=f.mark||"";
         const e=make("details",{className:"fb"+(f.t>seen?" new":"")+(rank[f.mark]===2?" over":""),open:open===f.id,ontoggle:()=>{if(e.open)open=f.id;else if(open===f.id)open=""}},make("summary",{},make("b",{textContent:f.who||"someone"}),f.mark&&make("em",{textContent:f.mark}),make("time",{textContent:when(f.t)}),make("span",{textContent:(f.think||f.want).slice(0,90)})),
-          f.think&&make("h4",{textContent:"What they think"}),f.think&&para(f.think),f.want&&make("h4",{textContent:"What to add"}),f.want&&para(f.want),make("div",{className:"bar"},pick,bin("/feedback/"+f.id)));return e};
+          f.think&&make("h4",{textContent:"What they think"}),f.think&&para(f.think),f.want&&make("h4",{textContent:"What to add"}),f.want&&para(f.want),f.reply&&make("div",{className:"answer"},make("h4",{textContent:f.seen?"You replied. They read it "+when(f.seen):"You replied. They haven't seen it yet"}),para(f.reply)),
+          make("div",{className:"bar"},pick,f.can?btn(f.reply?"change reply":"reply",()=>ask("Reply to "+(f.who||"someone"),[["v","They'll see this the next time they open the site","" +(f.reply||""),"long",true]],async v=>{if(await put("/reply/"+f.id,{method:"PUT",json:{v:v.v}})){say(v.v?"Sent. They'll see it next time they visit.":"Reply taken back.");load()}}),"btn"):make("small",{textContent:"Sent before replies existed"}),bin("/feedback/"+f.id)));return e};
       return [sec(h2(`Feedback (${all.length}${fresh?`, ${fresh} new`:""})`),...(all.length?all.map(note):[para("Nothing yet.")])),sec(h2("Blocked words"),blocked)];
     },
     front(){return [editor()]},
@@ -1092,4 +1104,5 @@ async function admin(){
 }
 route().then(ping,ping);
 getCommons();
+getMail();setInterval(()=>{if(!document.hidden&&!mail.length)getMail()},300000);
 if(API)api("/site").then(d=>{if(d.words){words=d.words;keep("words",JSON.stringify(words));showWords()}}).catch(()=>{});
