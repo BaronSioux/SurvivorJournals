@@ -803,10 +803,11 @@ let onAdmin=false;
 function showWords(){ // puts up the tags that are switched on
   const {news:n,plans:p,notes:d}=words,newest=Math.max(0,...d.list.map(x=>x.t));
   $("news").hidden=!n.on||!n.tag||(n.until>0&&Date.now()>=n.until);$("news").textContent=n.tag;
+  $("bookNews").hidden=$("news").hidden||onAdmin||kept("news-read")===n.tag;$("bookNews").firstChild.textContent=n.tag;$("bookNews").ariaLabel=n.tag; // the same note inside a journal, until this visitor has read it
   $("plans").hidden=!p.on;$("tags").hidden=onAdmin||($("news").hidden&&$("plans").hidden);
   $("devnote").hidden=onAdmin||!d.on||!d.list.length;$("devnote").classList.toggle("fresh",newest>(+kept("note-seen")||0));
 }
-$("news").onclick=()=>showNews(words.news);$("plans").onclick=()=>showPlans(words.plans);
+$("news").onclick=$("bookNews").onclick=()=>{keep("news-read",words.news.tag);showWords();showNews(words.news)};$("plans").onclick=()=>showPlans(words.plans);
 $("devnote").onclick=()=>{keep("note-seen",String(Math.max(0,...words.notes.list.map(x=>x.t))));showWords();showNotes(words.notes)};
 showWords();setInterval(showWords,30000);
 

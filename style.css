@@ -429,3 +429,8 @@ html{background:#15110d}.home{background-attachment:fixed;background-repeat:no-r
 .trait{display:flex;gap:10px;align-items:baseline;padding:5px 0}.trait>div{flex:1;min-width:0;overflow-wrap:anywhere}.trait b{display:block;font-size:20px;line-height:27px;color:var(--pen)}.trait .sub{display:block;font-size:18px;line-height:24px;white-space:pre-line}
 #leaves .moral{width:100%;margin:4px 0 0;font:20px/32px var(--hand),cursive;color:var(--pen);overflow-wrap:anywhere}
 @media(min-width:1021px) and (max-width:1340px){#credit{bottom:7px!important;line-height:19px!important}#credit span{display:block;font-size:13px;line-height:15px}#credit i{display:none}}
+/* the update note inside a journal: full words when there's room, a small "new!" when there isn't */
+#bookNews{position:fixed;left:112px;top:13px;z-index:4;padding:9px 14px 4px;background:#cdbb90 url(images/right.webp) 60% 40%/300% 500%;color:var(--pen);font:14px/22px var(--big);white-space:nowrap;transform:rotate(-1.6deg);box-shadow:1px 3px 8px #000a;transition:transform .2s}#bookNews:hover{transform:rotate(0) scale(1.04)}#bookNews b{font-weight:400}#bookNews i{display:none;font-style:normal}.home #bookNews,.sticking #bookNews{display:none}
+@media(max-width:1380px){#bookNews{left:64px}}
+@media(max-width:1900px){body:not(.closed) #bookNews{padding-inline:8px}body:not(.closed) #bookNews b{display:none}body:not(.closed) #bookNews i{display:inline}}
+@media(max-width:1280px){body:not(.closed) #bookNews{display:none}}
