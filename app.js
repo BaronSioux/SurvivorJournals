@@ -207,6 +207,15 @@ function statPage(){
     now();return make("div",{className:"stat"},hd(name,"h3"),make("div",{className:"boxes"},...boxes,bar),make("div",{className:"sval"},val,mod))});
   tally();return [make("div",{className:"head"},hd("Core stats"),left),...rows,editing&&make("p",{className:"fine",textContent:"Tap or drag across the boxes. The last two cost double."})];
 }
+const TRAITS=[["good","Positive traits",2,"positive"],["bad","Negative traits",2,"negative"],["mid","Neutral traits",3,"neutral"]];
+function traitPage(){
+  const form=(k,word,x)=>ask(x?"Change trait":`New ${word} trait`,[["name","Trait",x?.name||""],["note","What it means (optional)",x?.note||"","long"]],v=>{if(x)Object.assign(x,v);else S.traits.push({id:uid(),k,...v});redraw()},x&&(()=>act("Trait removed.",()=>S.traits.splice(S.traits.indexOf(x),1))));
+  return [hd("Traits"),...TRAITS.flatMap(([k,title,max,word])=>{const own=S.traits.filter(x=>x.k===k);if(!own.length&&!editing)return [];
+    return [make("div",{className:"traithead "+k},hd(title,"h3"),editing&&make("small",{textContent:`${own.length} of ${max}`})),
+      ...own.map(x=>make("div",{className:"trait "+k},make("div",{},make("b",{className:"nm",textContent:x.name}),x.note&&make("span",{className:"sub",textContent:x.note})),editing&&btn("change",()=>form(k,word,x),"link",{ariaLabel:"Change "+x.name}))),
+      editing&&own.length<max&&btn(`+ add ${word} trait`,()=>form(k,word),"link")]}),
+    ...(editing||S.moral?[make("div",{className:"traithead"},hd("Moral alignment","h3")),editing?make("input",{className:"moral",value:S.moral,maxLength:120,placeholder:"write whatever fits...",ariaLabel:"Moral alignment",oninput:e=>{S.moral=e.target.value;changed()}}):make("p",{className:"moral",textContent:S.moral})]:[])];
+}
 function mePages(){
   const photo=make("figure",{className:"snap"},S.main?picture(S.main,S.fields[0].v):make("div",{className:"empty",textContent:"no photo yet"}));
   const rows=S.fields.map(f=>make("div",{},
@@ -216,7 +225,7 @@ function mePages(){
   return [[[hd("Who I am","h1"),photo,picker(S.main?"change photo":"tape in a photo",false,p=>S.main=p,"link own"),make("dl",{className:"fields"},...rows),
      editing&&btn("+ add a line",()=>{S.fields.push({k:"New line",v:""});changed();redraw()},"link")],
     [hd("About me","h1"),text(S,"about","a little about myself..."),hd("If you find this book","h2"),text(S,"found","bring it back to..."),...songSpot()]],
-    ...(editing||spent()||S.traits?[[statPage(),[hd("Traits"),text(S,"traits","what you're good at, and what you're not...")]]]:[])];
+    ...(editing||spent()||S.traits.length||S.moral?[[statPage(),traitPage()]]:[])];
 }
 const STATES=[["Fresh","Fresh"],["Healing","Healing"],["Scar","Scar"],["Permanent","Permanent"]];
 function injuryPages(){
@@ -652,11 +661,11 @@ $("say").onclick=()=>{
 $("soundBtn").onclick=()=>{const b=$("soundbox");b.hidden=!b.hidden;$("soundBtn").setAttribute("aria-expanded",!b.hidden)};
 
 /* ---- a blank journal, and a strict reader for journals made by other people ---- */
-const blank=()=>({label:"",sub:"private. put it back.",cover:"brown",stickers:[],hand:"kalam",ink:"blue",heads:{},stats:[8,8,8,8,8,8],traits:"",ammo:{},map:{pins:[],ink:[]},main:"",
-  fields:["Name","Alignment","Height","Age","Date of birth","Pre-war profession","Post-war profession","From","Faction","Status"].map(k=>({k,v:""})),
+const blank=()=>({label:"",sub:"private. put it back.",cover:"brown",stickers:[],hand:"kalam",ink:"blue",heads:{},stats:[8,8,8,8,8,8],traits:[],moral:"",ammo:{},map:{pins:[],ink:[]},main:"",
+  fields:["Name","Height","Age","Date of birth","Pre-war profession","Post-war profession","From","Faction","Status"].map(k=>({k,v:""})),
   about:"",found:"",song:"",lore:["Before the Flash","After the Flash","Places I've been","Things I don't talk about"].map(title=>({id:uid(),title,text:""})),
   events:[],photos:[],people:[],injuries:[],guns:[],wear:{pack:{name:"",cond:"",note:"",src:""},clothes:{name:"",cond:"",note:"",src:""}},items:[],log:[],money:0,today:"Day 1"});
-const HEADS=["Core stats","Traits",...STATS,"Who I am","About me","If you find this book","My song","Loadout","Sidearms","Extra guns","Injuries","Old scars","What happened","Events","People","My bag","Eaten, drunk & used","Worth keeping","Photos"];
+const HEADS=["Core stats","Traits",...TRAITS.map(a=>a[1]),"Moral alignment",...STATS,"Who I am","About me","If you find this book","My song","Loadout","Sidearms","Extra guns","Injuries","Old scars","What happened","Events","People","My bag","Eaten, drunk & used","Worth keeping","Photos"];
 function tidy(d){ // keeps only the shapes this app knows, whatever was sent
   d=d&&typeof d==="object"?d:{};const b=blank();
   const t=(v,n)=>typeof v==="string"?v.slice(0,n):typeof v==="number"?String(v):"",num=(v,lo,hi)=>Math.min(hi,Math.max(lo,Number.isFinite(+v)?+v:0));
@@ -666,7 +675,7 @@ function tidy(d){ // keeps only the shapes this app knows, whatever was sent
   const o={label:t(d.label,40),sub:"sub" in d?t(d.sub,60):b.sub,cover:one(d.cover,COVERS),main:pic(d.main),hand:one(d.hand,HANDS),ink:one(d.ink,INKS),
     stickers:list(d.stickers,MAXSTICK,x=>({k:one(x.k,["",...STICKERS.map(a=>a[0])]),x:num(x.x,0,100),y:num(x.y,0,100),r:num(x.r,-360,360),s:num(x.s,10,70)})).filter(x=>x.k).map(({id,...x})=>x),
     heads:Object.fromEntries(Object.entries(d.heads&&typeof d.heads==="object"?d.heads:{}).filter(([k,v])=>HEADS.includes(k)&&typeof v==="string"&&v.trim()).map(([k,v])=>[k,v.slice(0,40)])),
-    stats:(a=>a.reduce((n,v)=>n+COST[v-8],0)>POINTS?STATS.map(()=>8):a)(STATS.map((_,i)=>Math.round(num(d.stats?.[i],8,15)))),traits:t(d.traits,6000),
+    stats:(a=>a.reduce((n,v)=>n+COST[v-8],0)>POINTS?STATS.map(()=>8):a)(STATS.map((_,i)=>Math.round(num(d.stats?.[i],8,15)))),moral:t(d.moral,120),traits:TRAITS.flatMap(([k,,max])=>list((Array.isArray(d.traits)?d.traits:[]).filter(x=>x?.k===k),max,x=>({k,name:t(x.name,60),note:t(x.note,300)}))),
     ammo:Object.fromEntries(Object.entries(d.ammo&&typeof d.ammo==="object"?d.ammo:{}).slice(0,60).filter(([k,v])=>k.length<=60&&k!=="__proto__"&&Number.isFinite(+v)).map(([k,v])=>[k,Math.round(num(v,0,99999))])),
     map:{pins:list(d.map?.pins,MAXPINS,x=>({k:one(x.k,["custom",...PINS.map(a=>a[0])]),name:t(x.name,60),note:t(x.note,600),x:num(x.x,0,MAPW),y:num(x.y,0,MAPH),c:Math.round(num(x.c,0,PINCOLS.length-1)),m:one(x.m,SHAPES)})),
       ink:list(d.map?.ink,MAXINK,x=>x.k==="text"?{k:"text",c:Math.round(num(x.c,0,4)),x:num(x.x,0,MAPW),y:num(x.y,0,MAPH),t:t(x.t,60),s:num(x.s,6,160)}:{k:x.k==="hi"?"hi":"pen",c:Math.round(num(x.c,0,4)),w:num(x.w,.4,120),p:(Array.isArray(x.p)?x.p:[]).slice(0,MAXPTS*2).map(n=>num(n,-50,2000))}).map(({id,...x})=>x).filter(x=>x.k==="text"?x.t:x.p.length>=2&&x.p.length%2===0)},
@@ -773,7 +782,7 @@ function reportBox(){
 
 /* ---- the notes on the front page. These are the first versions; the admin page saves newer ones on the server. ---- */
 const FIRST={
-  news:{on:true,tag:"Update 2 is out!",until:0,lines:["Cover stickers: 25 of them, faction logos included. Close your journal and press stickers.","Wendover map: drop pins, highlight areas, draw routes and write on it.","Core stats: spend your 27 points, same as in the game. It's the page after Me.","Magazines, handgun mags and speedloaders, with gunshots. Fire, reload, and count your rounds.","Community shelf: ask to be on the front page so everyone can read yours. It's in the share window.","Handwriting: 7 styles and 5 inks. Press Aa while editing.","Backups: save your journal as a file, and load it back.","Spotify playlists play on the radio now.","Click any page header to rename it while editing."]},
+  news:{on:true,tag:"Update 2 is out!",until:0,lines:["Cover stickers: 25 of them, faction logos included. Close your journal and press stickers.","Wendover map: drop pins, highlight areas, draw routes and write on it.","Core stats: spend your 27 points, same as in the game. It's the page after Me, next to your traits and moral alignment.","Magazines, handgun mags and speedloaders, with gunshots. Fire, reload, and count your rounds.","Community shelf: ask to be on the front page so everyone can read yours. It's in the share window.","Handwriting: 7 styles and 5 inks. Press Aa while editing.","Backups: save your journal as a file, and load it back.","Spotify playlists play on the radio now.","Click any page header to rename it while editing."]},
   plans:{on:true,name:"Update 3",state:"Thinking about it",when:"",foot:"Got an idea? Press the feedback button in the top corner.",list:[["Custom covers","put your own picture on the cover."]]},
   notes:{on:true,list:[{t:Date.parse("2027-01-01T20:39:00+05:00"),text:["Baron here, Loving your journals and your theme songs (yes I can super-secretly check your journals, only shared ones ofc...don't ask why :)","Anyways, as I was saying, they are pretty peak, Love them for sure, I'll be adding a ton of more features, let me know if you would like to get anything added"].join("\n\n")}]}};
 let words=FIRST;try{words=JSON.parse(kept("words"))||FIRST}catch{}
