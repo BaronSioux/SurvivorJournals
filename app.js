@@ -885,7 +885,11 @@ const restoreBtn=()=>{const f=make("input",{type:"file",accept:".json,applicatio
 
 /* ---- the community shelf: journals whose owners asked, and the admin said yes ---- */
 let commons=[],allOut=false;try{commons=JSON.parse(kept("commons"))||[]}catch{}
+// Cassian's cover in "See a finished one". While he's on the community shelf it follows the cover that was approved there
+const EXAMPLE={id:"st8kstszg",label:"Cassian",cover:"navy",stickers:[["dog-tags",17.3,49.2,-11,15.3],["alien",81.3,46.6,41,13.4],["cassette",34.3,10.7,-10,13.2],["cat",88.4,88.7,0,13.1],["rat",78.5,91.2,-4,10],["bullet-holes",22.6,80,-18,15.7],["beans",31.5,51.7,7,14.1],["patched-heart",69.8,78.8,-10,23.5],["day-count",44.6,81.6,6,31.6],["ace-of-spades",45,54,-15,15.5]].map(([k,x,y,r,s])=>({k,x,y,r,s}))};
+function showExample(){const d=tidy(commons.find(c=>c.id===EXAMPLE.id)||EXAMPLE),m=$("example").querySelector(".mini");m.dataset.cover=d.cover;m.querySelector("b").textContent=d.label;m.querySelector(".stuck").replaceChildren(...d.stickers.map(s=>stickerBox(s)))}
 function commonShelf(){
+  showExample();
   const box=$("commons");box.hidden=onAdmin||!commons.length;if(box.hidden)return;const few=allOut?commons:commons.slice(0,10);
   box.replaceChildren(make("h2",{textContent:"Community shelf"}),make("p",{className:"fine",textContent:"Survivors who let everyone read theirs."}),make("div",{className:"row"},...few.map(c=>{const d=tidy(c);return make("div",{className:"onshelf"},miniBook(d,d.label||"My Journal",{href:"#j="+c.id}))})),...(commons.length>few.length?[btn(`show all ${commons.length}`,()=>{allOut=true;commonShelf()},"btn")]:[]));
 }

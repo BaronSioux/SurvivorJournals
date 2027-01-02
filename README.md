@@ -6,7 +6,7 @@ Made by **BaronSioux**, coded with Claude.
 
 ### **[Start your journal](https://baronsioux.github.io/SurvivorJournals/)**
 
-Want to see a finished one first? [Read Cassian's.](https://baronsioux.github.io/JournalofCassian/)
+Want to see a finished one first? [Read Cassian's.](https://survivor-journals.baronsioux.workers.dev/s/st8kstszg)
 
 ## Why this exists
 
