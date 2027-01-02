@@ -55,6 +55,27 @@ function siteWords(q) { // the words on the front page that the admin can change
     notes: { on: !!q?.notes?.on, list: list(q?.notes?.list, 30, x => str(x?.text, 2000) ? { t: at(x.t), text: str(x.text, 2000) } : null) },
   };
 }
+// ---- words that can't be sent in feedback or reports. The list is in the database, not here, so it can't be read by the people it stops.
+// "word" stops that word and its endings, "*word*" stops it inside longer words too, and a phrase is matched with or without its spaces.
+function plain(text) {
+  let s = text.normalize("NFKD").replace(/[\u0300-\u036f\u200b-\u200f\ufeff]/g, "").toLowerCase();
+  s = s.replace(/[а-я]/g, c => ({ а: "a", е: "e", о: "o", с: "c", р: "p", х: "x", у: "y", і: "i", к: "k", т: "t", в: "b", н: "h", м: "m" })[c] || c);
+  s = s.replace(/(?<=[a-z*])[!|](?=[a-z*])/g, "i").replace(/@/g, "a").replace(/\$(?=[a-z$])|(?<=[a-z$])\$/g, "s");
+  s = s.replace(/[a-z0-9*]*[a-z][a-z0-9*]*/g, x => x.replace(/[013457]/g, c => "oieast"["013457".indexOf(c)]));
+  s = s.replace(/['’`]/g, "").replace(/[^a-z0-9*]+/g, " ");
+  return s.replace(/(?<![a-z0-9*])(?:[a-z*] ){2,}[a-z*](?![a-z0-9*])/g, x => x.replace(/ /g, "")); // l i k e  t h i s
+}
+function wordRule(w) {
+  const open = w.startsWith("*"), end = w.endsWith("*"), parts = w.replace(/\*/g, "").match(/([a-z])\1*|[0-9]| +/g) || [];
+  const body = parts.map((p, i) => p[0] === " " ? " *" : (i && parts[i - 1][0] !== " " ? `[${p[0]}*]` : p[0]) + `{${p.length},}`).join(""); // f**k counts too
+  return body && new RegExp((open ? "" : "(?<![a-z0-9])") + body + (end ? "" : "(?:s|z|es|ed|er|ers|ing)?(?![a-z0-9])"));
+}
+const wordList = v => [...new Set((Array.isArray(v) ? v : []).map(x => str(x, 60).toLowerCase().replace(/[^a-z0-9* ]/g, "").replace(/ +/g, " ").trim()).filter(x => /[a-z]{2}/.test(x)))].slice(0, 600);
+async function rude(DB, ...texts) {
+  const r = await DB.prepare("SELECT v FROM site WHERE k='blocked'").first(), rules = r ? wordList(JSON.parse(r.v)).map(wordRule).filter(Boolean) : [];
+  return texts.some(t => { const s = plain(t); return rules.some(x => x.test(s)); });
+}
+const RUDE = "That can't be sent. No cussing, slurs, threats or harassment. Say it nicely and try again.";
 function imageType(b) {
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
   if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "image/webp";
@@ -91,6 +112,16 @@ async function handle(req, env) {
     const words = siteWords(q);
     await DB.prepare("INSERT INTO site VALUES ('words',?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v,t=excluded.t").bind(JSON.stringify(words), Date.now()).run();
     return json({ words });
+  }
+  if (a === "blocked") { // the admin's list of words that can't be sent
+    const no = await keepOut(req, env, await isAdmin()); if (no) return no;
+    if (m === "PUT") {
+      const q = await req.json().catch(() => ({})), list = wordList(q?.list);
+      await DB.prepare("INSERT INTO site VALUES ('blocked',?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v,t=excluded.t").bind(JSON.stringify(list), Date.now()).run();
+      return json({ list });
+    }
+    if (m !== "GET") return fail(405, "Not allowed.");
+    const r = await DB.prepare("SELECT v FROM site WHERE k='blocked'").first(); return json({ list: r ? JSON.parse(r.v) : [] });
   }
   if (a === "shelf") { // the community shelf: the front page shows each journal's cover as it was when the admin said yes
     if (m === "GET" && !id) {
@@ -156,6 +187,7 @@ async function handle(req, env) {
       let q; try { q = JSON.parse(raw); } catch { q = null; }
       const t = (v, n) => typeof v === "string" ? v.trim().slice(0, n) : "", who = t(q?.who, 60), think = t(q?.think, 1500), want = t(q?.want, 1500);
       if (!think && !want) return fail(400, "Write something first.");
+      if (await rude(DB, who, think, want)) return fail(422, RUDE); // nothing is kept
       if (await tooMany(req, env, "feedback", 5)) return fail(429, "That's enough feedback for now. Try again in an hour.");
       if ((await DB.prepare("SELECT COUNT(*) n FROM f").first()).n >= 2000) return fail(507, "The feedback box is full right now.");
       await DB.prepare("INSERT INTO f VALUES (?,?,?,?,?)").bind(rand(12), Date.now(), who, think, want).run();
@@ -192,6 +224,7 @@ async function handle(req, env) {
   if (sub === "report" && m === "POST") {
     if (await tooMany(req, env, "report", 10)) return fail(429, "That's enough reports for now.");
     const why = String((await req.json().catch(() => ({}))).why || "").slice(0, 300);
+    if (await rude(DB, why)) return fail(422, RUDE);
     await DB.prepare("UPDATE j SET reports=reports+1,why=? WHERE id=?").bind(why, id).run();
     return json({ ok: true });
   }

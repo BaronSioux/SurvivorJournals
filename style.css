@@ -437,3 +437,4 @@ html{background:#15110d}.home{background-attachment:fixed;background-repeat:no-r
 /* how many people read it, for the owner only */
 #reads{position:fixed;right:16px;bottom:7px;z-index:2;color:#cbb98c;font-size:13px;line-height:15px;opacity:.85;pointer-events:none}.hasreads #save{bottom:22px;line-height:19px;text-align:right}.home #reads{display:none}
 @media(max-width:1020px){#reads{display:none}.hasreads #save{bottom:54px}}
+.words summary span{visibility:visible!important}.words textarea{width:100%;margin:4px 0 10px}

@@ -654,7 +654,7 @@ $("say").onclick=()=>{
     send.disabled=true;send.textContent="sending...";
     try{await api("/feedback",{method:"POST",json:draft});draft={};if($("form").contains(send))$("form").close();say("Sent. Thanks for the feedback!")}catch(x){send.disabled=false;send.textContent="send";oops.textContent=x.message;oops.hidden=false}});
   const oops=para("","warn smallp");oops.hidden=true;
-  popup("Feedback",area("think","What do you think of the site?",1500),area("want","What should I add?",1500),make("label",{},"Your name or Discord",who),para("Only BaronSioux can read this.","smallp"),oops,make("div",{className:"acts"},send,btn("cancel",()=>$("form").close())));
+  popup("Feedback",area("think","What do you think of the site?",1500),area("want","What should I add?",1500),make("label",{},"Your name or Discord",who),para("No cussing, slurs, threats or harassment. This is a free, non-profit site made for fun, so be nice. Messages that break this rule won't send.","smallp"),para("Only BaronSioux can read this.","smallp"),oops,make("div",{className:"acts"},send,btn("cancel",()=>$("form").close())));
 };
 
 
@@ -990,6 +990,11 @@ async function admin(){
   const h2=t=>{const [,a,b]=t.match(/^(.*?)( \(.*\))?$/);return make("h2",{},a,b&&make("span",{textContent:b}))},sec=(...x)=>make("section",{className:"fbs"},...x),table=(heads,rows,c="")=>make("div",{className:"wide"},make("table",{className:"adm "+c},make("tr",{},...heads.map(t=>make("th",{textContent:t}))),...rows));
   const td=(...x)=>make("td",{},...x.map(y=>typeof y==="number"?String(y):y)),n=(x,one,many=one+"s")=>`${x} ${x===1?one:many}`,link=j=>make("a",{href:"#j="+j.id,target:"_blank",rel:"noopener",textContent:j.name||"(no name)"});
   const isNew=j=>known?!known.includes(j.id):!!j.born;
+  // messages with any of these never arrive
+  const blocked=make("details",{className:"fb words",ontoggle:async()=>{
+    if(!blocked.open||blocked.children.length>1)return;
+    try{const {list}=await api("/blocked",{key:k}),area=make("textarea",{value:list.join("\n"),rows:12,spellcheck:false,ariaLabel:"Blocked words, one on each line"});
+      blocked.append(para("One on each line. Feedback and reports with any of these don't get sent, and nothing is saved. Put a * on both sides, like *word*, to also stop it inside longer words."),area,btn("save the list",async()=>{try{const r=await api("/blocked",{method:"PUT",key:k,json:{list:area.value.split("\n")}});area.value=r.list.join("\n");say(`Saved. ${r.list.length} blocked.`)}catch(x){say(x.message)}},"btn"))}catch(x){say(x.message)}}},make("summary",{},make("span",{textContent:"Show the list (it has slurs in it)"})));
   const put=async(path,o)=>{try{await api(path,{...o,key:k});return true}catch(x){say(x.message);return false}};
   const twice=(text,sure,go)=>{let s=false;const b=btn(text,()=>{if(!s){s=true;b.textContent=sure;setTimeout(()=>{s=false;b.textContent=text},5000);return}go()},"link");return b};
   const bin=path=>twice("delete","sure?",async()=>{if(await put(path,{method:"DELETE"}))load()});
@@ -1029,7 +1034,7 @@ async function admin(){
       const note=f=>{const pick=make("select",{ariaLabel:"Mark as",onchange:async()=>{if(await put("/mark/"+f.id,{method:"PUT",json:{v:pick.value}}))load()}},...[["","not sorted yet"],["planned","planned"],["done","done"],["nope","not doing it"]].map(([value,textContent])=>make("option",{value,textContent})));pick.value=f.mark||"";
         const e=make("details",{className:"fb"+(f.t>seen?" new":"")+(rank[f.mark]===2?" over":""),open:open===f.id,ontoggle:()=>{if(e.open)open=f.id;else if(open===f.id)open=""}},make("summary",{},make("b",{textContent:f.who||"someone"}),f.mark&&make("em",{textContent:f.mark}),make("time",{textContent:when(f.t)}),make("span",{textContent:(f.think||f.want).slice(0,90)})),
           f.think&&make("h4",{textContent:"What they think"}),f.think&&para(f.think),f.want&&make("h4",{textContent:"What to add"}),f.want&&para(f.want),make("div",{className:"bar"},pick,bin("/feedback/"+f.id)));return e};
-      return [sec(h2(`Feedback (${all.length}${fresh?`, ${fresh} new`:""})`),...(all.length?all.map(note):[para("Nothing yet.")]))];
+      return [sec(h2(`Feedback (${all.length}${fresh?`, ${fresh} new`:""})`),...(all.length?all.map(note):[para("Nothing yet.")])),sec(h2("Blocked words"),blocked)];
     },
     front(){return [editor()]},
     shelf(){
