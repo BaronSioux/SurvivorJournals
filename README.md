@@ -2,7 +2,7 @@
 
 A worn-out journal for your *After the Flash* survivor. Fill it in, share the link, try not to die.
 
-Made by **BaronSioux**.
+Made by **BaronSioux**, coded with Claude.
 
 ### **[Start your journal](https://baronsioux.github.io/SurvivorJournals/)**
 

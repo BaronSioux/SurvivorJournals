@@ -750,6 +750,7 @@ async function push(){
 const copy=(text,note)=>navigator.clipboard?.writeText(text).then(()=>say(note),()=>say("Couldn't copy. Select the link and copy it yourself."))??say("Select the link and copy it yourself.");
 const popup=(title,...kids)=>{const f=$("form");f.onkeydown=null;f.replaceChildren(make("h3",{textContent:title}),...kids.filter(Boolean));if(!f.open)f.showModal()};
 const para=(t,c="")=>make("p",{className:c,textContent:t}),closeBtn=()=>btn("close",()=>$("form").close());
+$("credit").onclick=()=>popup("How this was made",para("I came up with the whole idea of the site, and I also spent a lot of time back and forth writing prompts, testing bugs, etc. and Claude made the whole site."),para("I don't mind agreeing to the fact I used AI to code this, but again, I myself have opinions and I don't mind using AI for my own creative work."),para("- BaronSioux"),make("div",{className:"acts"},closeBtn()));
 function shareBox(){
   if(viewing){copy(viewLink(viewing.id),"Link copied.");return}
   if(!API){popup("Share",para("Sharing isn't switched on yet. Your journal is still saved on this device."),make("div",{className:"acts"},closeBtn()));return}
