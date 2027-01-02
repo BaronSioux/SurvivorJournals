@@ -26,6 +26,7 @@ const setup = DB => made ??= DB.batch([
   "CREATE TABLE IF NOT EXISTS views (j TEXT PRIMARY KEY, n INTEGER, t INTEGER)",
   "CREATE TABLE IF NOT EXISTS gone (id TEXT PRIMARY KEY, name TEXT, t INTEGER, who TEXT)",
   "CREATE TABLE IF NOT EXISTS shelf (j TEXT PRIMARY KEY, ok INTEGER, t INTEGER, seen INTEGER, decided INTEGER, card TEXT, why TEXT)",
+  "CREATE TABLE IF NOT EXISTS letter (id TEXT PRIMARY KEY, j TEXT, v TEXT, t INTEGER, seen INTEGER, a TEXT, at INTEGER)",
   "CREATE TABLE IF NOT EXISTS reply (id TEXT PRIMARY KEY, k TEXT, v TEXT, t INTEGER, seen INTEGER)",
   "CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, v TEXT)",
   "CREATE TABLE IF NOT EXISTS f (id TEXT PRIMARY KEY, t INTEGER, who TEXT, think TEXT, want TEXT)",
@@ -202,6 +203,36 @@ async function handle(req, env) {
     }
     return fail(405, "Not allowed.");
   }
+  if (a === "letter") { // private notes from the admin to the owner of a journal; the owner can answer each one once
+    const q = await req.json().catch(() => ({}));
+    if (m === "POST" && id === "mine") { // an owner's browser asks with the keys of its journals
+      const out = [];
+      for (const x of (Array.isArray(q?.owns) ? q.owns : []).slice(0, 12)) {
+        const [jid, k] = String(x).slice(0, 120).split("."); if (!jid || !k) continue;
+        const j = await DB.prepare("SELECT k,name FROM j WHERE id=?").bind(jid).first(); if (!j || j.k !== await hash(k)) continue;
+        const r = await DB.prepare("SELECT id,v,t,seen,a FROM letter WHERE j=? ORDER BY t DESC LIMIT 20").bind(jid).all();
+        if (q.seen) await DB.prepare("UPDATE letter SET seen=? WHERE j=? AND seen IS NULL").bind(Date.now(), jid).run();
+        if (q.a && q.id) {
+          const text = str(q.a, 1500); if (!text) return fail(400, "Write something first.");
+          if (await rude(DB, text)) return fail(422, RUDE);
+          if (await tooMany(req, env, "answer", 20)) return fail(429, "That's enough for now. Try again in an hour.");
+          const ok = await DB.prepare("UPDATE letter SET a=?,at=? WHERE id=? AND j=? AND a IS NULL RETURNING id").bind(text, Date.now(), str(q.id, 20), jid).first();
+          return ok ? json({ ok: true }) : fail(409, "You already answered that one.");
+        }
+        out.push(...r.results.map(l => ({ ...l, j: jid, name: j.name })));
+      }
+      return json({ letters: out });
+    }
+    const no = await keepOut(req, env, await isAdmin()); if (no) return no;
+    if (m === "POST" && id) {
+      const v = str(q?.v, 1500); if (!v) return fail(400, "Write something first.");
+      if (!await DB.prepare("SELECT 1 x FROM j WHERE id=? AND rev>0").bind(id).first()) return fail(404, "That journal isn't shared anymore.");
+      await DB.prepare("INSERT INTO letter VALUES (?,?,?,?,NULL,NULL,NULL)").bind(rand(12), id, v, Date.now()).run();
+      return json({ ok: true });
+    }
+    if (m === "DELETE" && id) { await DB.prepare("DELETE FROM letter WHERE id=?").bind(id).run(); return json({ ok: true }); }
+    return fail(405, "Not allowed.");
+  }
   if (a === "reply") {
     if (m === "PUT" && id) { // the admin answers a piece of feedback, or takes the answer back with an empty one
       const no = await keepOut(req, env, await isAdmin()); if (no) return no;
@@ -230,7 +261,8 @@ async function handle(req, env) {
     const g = await DB.prepare("SELECT * FROM gone ORDER BY t DESC LIMIT 100").all();
     const s = await DB.prepare("SELECT shelf.j,shelf.ok,shelf.t,shelf.seen,shelf.why,j.name,j.rev,j.updated,json_extract(j.data,'$.cover') cover,json_extract(j.data,'$.stickers') stickers FROM shelf JOIN j ON j.id=shelf.j WHERE j.rev>0 ORDER BY shelf.t LIMIT 500").all();
     const parsed = t => { try { return JSON.parse(t) || []; } catch { return []; } };
-    return json({ shelf: s.results.map(x => ({ ...x, stickers: parsed(x.stickers) })), feedback: f.results, gone: g.results, journals: r.results, bytes: r.results.reduce((n, x) => n + x.len + x.bytes * 4 / 3, 0) });
+    const l = await DB.prepare("SELECT letter.*,j.name FROM letter JOIN j ON j.id=letter.j ORDER BY letter.t DESC LIMIT 300").all();
+    return json({ letters: l.results, shelf: s.results.map(x => ({ ...x, stickers: parsed(x.stickers) })), feedback: f.results, gone: g.results, journals: r.results, bytes: r.results.reduce((n, x) => n + x.len + x.bytes * 4 / 3, 0) });
   }
   if (a !== "j") return fail(404, "Nothing here.");
   if (!id) {
@@ -261,7 +293,7 @@ async function handle(req, env) {
     if (!mine) { const no = await keepOut(req, env, await isAdmin()); if (no) return no; }
     await DB.batch([ // removed names are kept for 30 days, so the admin can tell what happened to a dead link
       DB.prepare("INSERT OR REPLACE INTO gone SELECT id,name,?,? FROM j WHERE id=? AND rev>0").bind(Date.now(), mine ? "owner" : "admin", id), DB.prepare("DELETE FROM gone WHERE t<?").bind(Date.now() - 30 * 864e5),
-      ...["p WHERE j", "j WHERE id", "views WHERE j", "notes WHERE id", "born WHERE id", "shelf WHERE j"].map(x => DB.prepare(`DELETE FROM ${x}=?`).bind(id))]);
+      ...["p WHERE j", "j WHERE id", "views WHERE j", "notes WHERE id", "born WHERE id", "shelf WHERE j", "letter WHERE j"].map(x => DB.prepare(`DELETE FROM ${x}=?`).bind(id))]);
     return json({ ok: true });
   }
   if (!mine) return fail(401, "Wrong key.");

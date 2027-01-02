@@ -648,15 +648,34 @@ $("radioOff").onclick=airOff;
 let draft={},mail=[];
 // replies come back to the browser the feedback was sent from: it keeps a ticket for each one, and nothing says who sent it
 const tickets=()=>(kept("tickets")||"").split(",").filter(Boolean);
+// a note stays up for two days after this browser first showed it, or until they ask not to see it again
+const noteTimes=()=>{try{return JSON.parse(kept("note-times"))||{}}catch{return {}}};
+function stillUp(l){const t=noteTimes();if(!(l.id in t)){t[l.id]=Date.now();keep("note-times",JSON.stringify(Object.fromEntries(Object.entries(t).slice(-60))))}return t[l.id]>Date.now()-2*864e5}
+const hideNotes=list=>{const t=noteTimes();for(const l of list)t[l.id]=0;keep("note-times",JSON.stringify(t))};
+const myKeys=async()=>(await allBooks()).filter(b=>b.id&&b.key).slice(0,12).map(b=>b.id+"."+b.key);
 async function getMail(seen){
-  const t=tickets();if(!API||!t.length)return;
-  try{const d=await api("/reply",{method:"POST",json:{tickets:t,seen}});keep("tickets",d.alive.join(",")||null);if(!seen)mail=d.replies.filter(r=>!r.seen)}catch{}
-  $("mail").hidden=!mail.length;$("mail").textContent=mail.length>1?`BaronSioux replied to you (${mail.length})`:"BaronSioux replied to you";
+  const t=tickets();if(!API)return;const got=[];
+  if(t.length)try{const d=await api("/reply",{method:"POST",json:{tickets:t,seen}});keep("tickets",d.alive.join(",")||null);got.push(...d.replies.filter(r=>!r.seen))}catch{}
+  try{const owns=await myKeys();if(owns.length)got.push(...(await api("/letter/mine",{method:"POST",json:{owns,seen}})).letters.filter(stillUp).reverse())}catch{}
+  mail=seen?got.filter(m=>m.j):got;
+  $("mail").hidden=!mail.length;const replied=mail.every(m=>!m.j);$("mail").textContent=`BaronSioux ${replied?"replied":"wrote"} to you`+(mail.length>1?` (${mail.length})`:"");
+}
+function letterView(l){ // a note about your journal, with room for one answer
+  const box=make("div",{className:"letter"},make("blockquote",{textContent:`About ${l.name||"your journal"}, ${new Date(l.t).toLocaleDateString([],{dateStyle:"medium"})}`}),para(l.v));
+  if(l.a){box.append(make("blockquote",{textContent:"You answered: "+l.a}));return box}
+  const area=make("textarea",{maxLength:1500,placeholder:"answer him if you want...",ariaLabel:"Your answer"}),oops=para("","warn smallp"),send=btn("send answer",async()=>{
+    const a=area.value.trim();if(!a){area.focus();return}send.disabled=true;
+    try{const k=(await myKeys()).find(k=>k.startsWith(l.j+"."));await api("/letter/mine",{method:"POST",json:{owns:[k],id:l.id,a}});l.a=a;for(const m of mail)if(m.id===l.id)m.a=a;box.replaceWith(letterView(l));say("Sent to BaronSioux.")}catch(x){oops.textContent=x.message;oops.hidden=false;send.disabled=false}});
+  oops.hidden=true;box.append(area,oops,send);return box;
 }
 $("mail").onclick=()=>{
-  popup("BaronSioux replied",...mail.map(r=>make("div",{className:"letter"},make("blockquote",{textContent:[r.think,r.want].filter(Boolean).join("\n")}),para(r.v))),make("div",{className:"acts"},closeBtn()));
-  mail=[];getMail(true);
+  popup(mail.every(m=>!m.j)?"BaronSioux replied":"BaronSioux wrote to you",...mail.map(r=>r.j?letterView(r):make("div",{className:"letter"},make("blockquote",{textContent:[r.think,r.want].filter(Boolean).join("\n")}),para(r.v))),make("div",{className:"acts"},closeBtn(),mail.some(m=>m.j)&&btn("don't show this again",()=>{hideNotes(mail.filter(m=>m.j));mail=[];$("mail").hidden=true;$("form").close()},"link")));
+  getMail(true);
 };
+async function oldLetters(b,box){ // in the share window, once there are any
+  try{const {letters}=await api("/letter/mine",{method:"POST",json:{owns:[b.id+"."+b.key],seen:true}});if(!letters.length)return;
+    box.after(btn(`notes from BaronSioux (${letters.length})`,()=>popup("Notes from BaronSioux",...letters.map(letterView),make("div",{className:"acts"},closeBtn())),"link"))}catch{}
+}
 $("say").onclick=()=>{
   const area=(k,label,max)=>{const e=make("textarea",{value:draft[k]||"",maxLength:max,oninput:()=>draft[k]=e.value});return make("label",{},label,e)};
   const who=make("input",{value:draft.who||"",maxLength:60,placeholder:"optional",oninput:()=>draft.who=who.value});
@@ -780,7 +799,7 @@ function shareBox(){
   popup("Shared",make("label",{},"Link for everyone"),row(viewLink(b.id),"Link copied."),
     make("label",{},"Your secret edit link"),row(editLink(b),"Secret link copied. Keep it safe."),
     para("Anyone with the secret link can change your journal. Save it somewhere: it's the only way to edit from another device, or if you clear this browser.","warn smallp"),
-    spot,heads,make("div",{className:"acts"},closeBtn(),btn("save a backup",()=>backup(b),"btn"),stop));shelfSpot(b,spot);
+    spot,heads,make("div",{className:"acts"},closeBtn(),btn("save a backup",()=>backup(b),"btn"),stop));shelfSpot(b,spot);oldLetters(b,spot);
 }
 // Photos that lived on the server are downloaded first, so the journal stays whole on this device.
 async function bringHome(b){dirty=true;for(const p of new Set((JSON.stringify(S).match(/"p\/[a-z0-9]+"/g)||[]).map(x=>x.slice(1,-1))))if(homeBlobs[p]){const l="local/"+uid();files[l]={url:URL.createObjectURL(homeBlobs[p]),blob:homeBlobs[p]};swap(S,p,l)}await persist();redraw()}
@@ -1006,6 +1025,7 @@ async function admin(){
     if(!blocked.open||blocked.children.length>1)return;
     try{const {list}=await api("/blocked",{key:k}),area=make("textarea",{value:list.join("\n"),rows:12,spellcheck:false,ariaLabel:"Blocked words, one on each line"});
       blocked.append(para("One on each line. Feedback and reports with any of these don't get sent, and nothing is saved. Put a * on both sides, like *word*, to also stop it inside longer words."),area,btn("save the list",async()=>{try{const r=await api("/blocked",{method:"PUT",key:k,json:{list:area.value.split("\n")}});area.value=r.list.join("\n");say(`Saved. ${r.list.length} blocked.`)}catch(x){say(x.message)}},"btn"))}catch(x){say(x.message)}}},make("summary",{},make("span",{textContent:"Show the list (it has slurs in it)"})));
+  const write=j=>ask("Write to the owner of "+(j.name||"this journal"),[["v","Only they can read it, and they can answer once. They'll see it next time they open the site","","long"]],async v=>{if(await put("/letter/"+j.id,{method:"POST",json:v})){say("Sent. They'll see it next time they visit.");load()}});
   const put=async(path,o)=>{try{await api(path,{...o,key:k});return true}catch(x){say(x.message);return false}};
   const twice=(text,sure,go)=>{let s=false;const b=btn(text,()=>{if(!s){s=true;b.textContent=sure;setTimeout(()=>{s=false;b.textContent=text},5000);return}go()},"link");return b};
   const bin=path=>twice("delete","sure?",async()=>{if(await put(path,{method:"DELETE"}))load()});
@@ -1036,9 +1056,11 @@ async function admin(){
       const list=make("div"),draw=()=>{
         const by={updated:j=>j.updated,added:j=>j.n,views:j=>j.views||0,photos:j=>j.photos,reports:j=>j.reports,name:0}[sort],q=find.toLowerCase(),rows=d.journals.filter(j=>!q||((j.name||"")+" "+(j.note||"")).toLowerCase().includes(q)).sort((a,b)=>by?by(b)-by(a):(a.name||"").localeCompare(b.name||""));
         list.replaceChildren(rows.length?table(["Journal","Last change","Photos","Read by","Reports",""],rows.map(j=>make("tr",{className:j.reports?"bad":""},make("td",{className:isNew(j)?"new":""},link(j),j.note&&make("i",{textContent:j.note})),td(when(j.updated)),td(j.photos),td(j.views||0),td(j.reports?`${j.reports}: ${j.why||"no reason given"}`:"",!!j.reports&&make("br"),!!j.reports&&btn("it's fine, clear",async()=>{if(await put("/mark/"+j.id,{method:"PUT",json:{clear:1}}))load()},"link")),
-          td(btn(j.note?"edit note":"add note",()=>ask("Your note about "+(j.name||"this journal"),[["v","Only you can see this",j.note||"","text",true]],async v=>{if(await put("/mark/"+j.id,{method:"PUT",json:v}))load()}),"link")," ",bin("/j/"+j.id))))):para("No journals match."))};
+          td(btn(j.note?"edit note":"add note",()=>ask("Your note about "+(j.name||"this journal"),[["v","Only you can see this",j.note||"","text",true]],async v=>{if(await put("/mark/"+j.id,{method:"PUT",json:v}))load()}),"link")," ",btn("write to them",()=>write(j),"link")," ",bin("/j/"+j.id))))):para("No journals match."))};
       const box=make("input",{type:"search",placeholder:"find a name or a note",value:find,ariaLabel:"Find a journal",oninput:()=>{find=box.value;draw()}}),pick=make("select",{ariaLabel:"Sort by",onchange:()=>{sort=pick.value;draw()}},...[["updated","last changed"],["added","newest"],["views","most read"],["photos","most photos"],["reports","reported first"],["name","A to Z"]].map(([value,textContent])=>make("option",{value,textContent})));pick.value=sort;draw();
-      return [sec(h2(`Journals (${d.journals.length})`),make("div",{className:"bar"},box,pick),list)];
+      const unread=d.letters.filter(l=>l.at>seen).length,row=l=>make("div",{className:"fb said"+(l.at>seen?" new":"")},make("b",{},"To ",link({id:l.j,name:l.name})),make("time",{textContent:when(l.t)}),para(l.v),
+        l.a?make("div",{className:"answer"},make("h4",{textContent:"They answered "+when(l.at)}),para(l.a)):make("small",{textContent:l.seen?"They read it "+when(l.seen)+". No answer yet. ":"They haven't seen it yet. "}),bin("/letter/"+l.id));
+      return [d.letters.length&&sec(h2(`Your notes to people (${d.letters.length}${unread?`, ${unread} new`:""})`),...[...d.letters].sort((a,b)=>(b.at||b.t)-(a.at||a.t)).map(row)),sec(h2(`Journals (${d.journals.length})`),make("div",{className:"bar"},box,pick),list)];
     },
     feedback(){
       const rank={"":0,planned:1,done:2,nope:2},all=[...d.feedback].sort((a,b)=>rank[a.mark||""]-rank[b.mark||""]||b.t-a.t),fresh=all.filter(f=>f.t>seen).length;
@@ -1080,8 +1102,8 @@ async function admin(){
   }
   const nav=make("div",{className:"atabs",role:"tablist"}),out=make("div",{className:"apage"});
   function render(){
-    if(!d||!onAdmin)return;const fresh=d.feedback.filter(f=>f.t>seen).length,bad=d.journals.filter(j=>j.reports).length;
-    nav.replaceChildren(...[["now","Visitors",now?.now],["journals","Journals",bad&&bad+" reported"],["feedback","Feedback",fresh&&fresh+" new"],["shelf","Shelf",(now?.waiting??d.shelf.filter(x=>!x.ok).length)||0],["front","Front page"],["removed","Removed"]].map(([id,t,x])=>btn(t+(x?` (${x})`:""),()=>{tab=id;try{sessionStorage.setItem("admin-tab",id)}catch{}render()},"btn",{role:"tab",ariaSelected:String(tab===id)})));
+    if(!d||!onAdmin)return;const fresh=d.feedback.filter(f=>f.t>seen).length,bad=d.journals.filter(j=>j.reports).length,said=d.letters.filter(l=>l.at>seen).length;
+    nav.replaceChildren(...[["now","Visitors",now?.now],["journals","Journals",[bad&&bad+" reported",said&&said+" answered"].filter(Boolean).join(", ")],["feedback","Feedback",fresh&&fresh+" new"],["shelf","Shelf",(now?.waiting??d.shelf.filter(x=>!x.ok).length)||0],["front","Front page"],["removed","Removed"]].map(([id,t,x])=>btn(t+(x?` (${x})`:""),()=>{tab=id;try{sessionStorage.setItem("admin-tab",id)}catch{}render()},"btn",{role:"tab",ariaSelected:String(tab===id)})));
     out.replaceChildren(...(tabs[tab]||tabs.now)().filter(Boolean));$("shelf").replaceChildren(nav,out);
     document.title=(now?.now?`(${now.now}) `:"")+"Admin";
   }
